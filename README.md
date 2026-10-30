@@ -11,9 +11,9 @@ Fangdong Yuan · Haoyu Shi · Ray Lin · October 25, 2026
 
 | Team Member Name | Email Address |
 | --- | --- |
-| Fangdong Yuan | To be added |
-| Haoyu Shi | To be added |
-| Ray Lin | To be added |
+| Fangdong Yuan | fangdong@engineering.upenn.edu |
+| Haoyu Shi | haoy26@engineering.upenn.edu |
+| Ray Lin | linray@engineering.upenn.edu |
 
 **GitHub Repository URL:** [https://github.com/upenn-embedded/ESE5190-MotionScribe](https://github.com/upenn-embedded/ESE5190-MotionScribe)<br>
 **GitHub Pages Website URL:** To be added for final submission
@@ -170,30 +170,28 @@ These are proposed acceptance targets, not measured results. Revisions will be b
 
 ### 7. Bill of Materials (BOM)
 
-**Required course BOM Google Sheet:** [Paste the team spreadsheet URL here](https://docs.google.com/spreadsheets/d/REPLACE_WITH_TEAM_BOM_SHEET_ID/edit?usp=sharing)<br>
-*Before submission, replace `REPLACE_WITH_TEAM_BOM_SHEET_ID` with the actual team spreadsheet ID and confirm the sheet is accessible to the course staff.*
+**Required course BOM Google Sheet:** [MotionScribe Team BOM](https://docs.google.com/spreadsheets/d/1oGcbcZs6X4E95i8KPaif6jIvDnsdnPWG/edit?gid=2084183882#gid=2084183882)<br>
 
-The course budget is approximately $150 per team. Costs below are planning estimates, not confirmed quotations; zero-cost items depend on lab availability.
+The course budget is approximately $150 per team. The current BOM totals $105, including a $20 shipping and tax reserve. Several $0 items depend on lab or course inventory and must be confirmed before purchasing.
 
 | Component | Qty. | Purpose | Estimated cost | Status / dependency |
 | --- | ---: | --- | ---: | --- |
-| STM32 NUCLEO-F411RE | 1 | Main microcontroller | $0 | Lab/course loan preferred; availability to be confirmed. |
-| Adeept ADA031-V5.0 arm kit | 1 | Arm and servos | $70 | Confirm vendor approval, kit contents, and installed servo specifications. |
-| Touch LCD | 1 | Sketch input, preview, and status | $0 | Lab loan assumed; controller, bus interface, and logic levels to be confirmed. |
-| Potentiometer | 1 | Analog speed input via ADC | $2 | Select value and wiring. |
-| Physical buttons | 2 | Start/Pause and Cancel | $2 | Debounce in firmware. |
-| Regulated servo supply | 1 | Separate actuator power | $20 | Confirm voltage and peak-current margin. |
-| Wiring and connectors | 1 set | Signal/power distribution and common ground | $8 | Confirm connectors and wire ratings. |
-| Base and paper fixture | 1 set | Secure drawing setup | $8 | Lab or fabricated materials. |
-| Compliant pen-mount materials | 1 set | Guided carriage and elastic element | $8 | May require 3D printing. |
-| Fasteners | 1 set | Mechanical assembly | $5 | Check included kit hardware. |
-| Lightweight pen | 1 | Drawing tool | $2 | Check fit and contact force. |
-| Standalone MCU power supply | 1 | Operate without a PC | $0 | Borrowed USB wall adapter or suitable equivalent assumed. |
-| Components subtotal |  |  | $125 | Assumes MCU, display, and logic supply can be borrowed. |
-| Shipping and tax reserve |  |  | $20 | Final amount to be confirmed. |
-| **Planned total** |  |  | **$145** | $5 below the $150 planning target. |
+| STM32 NUCLEO-F411RE | 1 | Main microcontroller development board | $0 | Course/lab loan preferred; rental availability was requested from the budget manager. |
+| Adeept ADA031-V5.0 arm kit | 1 | Robotic arm and servos | $70 | Includes arm and servos; confirm approved purchasing channel and installed servo specifications. |
+| Touch LCD | 1 | Sketch input, preview, menu, and status | $0 | Course/lab loan preferred; controller, bus interface, 3.3 V compatibility, availability, and pins to be confirmed. |
+| Rotary potentiometer | 1 | Analog input for Slow/Normal/Fast speed selection | $0 | Lab stock or electronics supplier; select resistance and wiring. |
+| Momentary push buttons | 2 | Start/Pause and Cancel | $0 | Lab stock or electronics supplier; debounce in firmware. |
+| Independent regulated servo power supply | 1 | Separate power for the arm servos | $0 | Lab equipment; verify voltage, peak-current capacity, and compatibility. |
+| Wiring, connectors, headers, and power-distribution materials | 1 set | Signal and power connections | $0 | Lab stock or supplier; final requirements depend on the wiring plan. |
+| Base and paper fixture materials | 1 set | Secure arm base and calibrated paper workspace | $0 | Lab/fabrication materials; finalize geometry and mounting hardware. |
+| Passive compliant pen-mount materials | 1 set | 3D-printed guide, sliding carriage, and spring/elastic element | $8 | Fabrication/materials stock; validate travel, friction, and contact. |
+| Fasteners and mounting hardware | 1 set | Mechanical assembly | $5 | Lab stock; determine sizes and quantities after mechanical layout is finalized. |
+| Lightweight drawing pen | 1 | Paper drawing tool | $2 | Existing item or stationery supplier; confirm fit. |
+| **Components subtotal** |  |  | **$85** | Excludes shipping and tax reserve. |
+| Shipping and tax reserve | 1 | Planning allowance for delivery and tax | $20 | Replace with actual checkout, shipping, and tax amounts before final submission. |
+| **Planned total** |  |  | **$105** | $45 below the approximately $150 team budget; depends on $0-cost lab/course items. |
 
-Parts will be sourced through approved purchasing channels after checking lab inventory. If the screen/MCU cannot be borrowed or a separate lift actuator is required, the BOM and budget will be revised.
+Parts will be sourced through approved purchasing channels after checking lab inventory. If the MCU, display, power supply, or other $0-cost items are unavailable—or a separate lift actuator is required—the BOM and budget will be revised.
 
 The STM32 and servos will use separate power rails with a common ground; the NUCLEO will not power the servos. The team will verify supply ratings, 3.3 V control-signal compatibility, startup transients, and an accessible servo-power disconnect. Software Pause is not an emergency stop; removing servo power may release holding torque.
 
@@ -248,10 +246,10 @@ Test evidence will be recorded for key requirements. Validation will investigate
 
 #### 9.4 Information to complete or verify
 
-- Add the assigned team number and each member's email address.
+- Add the assigned team number if it is not already recorded in the course BOM sheet.
 - Assign workstreams A, B, and C to the named team members.
 - Add the public GitHub Pages URL before final submission.
-- Replace the BOM spreadsheet link placeholder with the required course sheet URL; confirm lab-loan availability, vendor approval, purchasing, shipping, and tax.
+- Confirm BOM lab-loan availability, vendor approval, purchasing, shipping, and tax; replace the shipping/tax reserve with actual costs before final submission.
 - Confirm touch/display controller, interface, pin mapping, and logic levels; installed servo models, timing specifications, active joints/channel count, safe limits, and arm geometry.
 - Confirm MCU and servo supply sources/ratings, servo peak-current margin, wiring/connectors, 3.3 V signal compatibility, and the final pen-lift mechanism.
 - Measure workspace calibration, touch sampling, PWM performance, pen clearance/contact, repeatability, and drawing quality; replace planned targets with actual validation evidence in the final report.
