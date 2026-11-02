@@ -1,21 +1,21 @@
 # MotionScribe — Final Project
 
-*An Interactive Robotic Art System*<br>
+*An Interactive Robotic Art System*
 Turn your sketches, ideas, and interactions into real artwork.
 
-ESE 5190 — Smart Devices · University of Pennsylvania<br>
+ESE 5190 — Smart Devices · University of Pennsylvania
 Fangdong Yuan · Haoyu Shi · Ray Lin · October 25, 2026
 
-**Team Number:** 8<br>
+**Team Number:** 8
 **Team Name:** MotionScribe
 
-| Team Member Name | Email Address |
-| --- | --- |
-| Fangdong Yuan | fangdong@engineering.upenn.edu |
-| Haoyu Shi | haoy26@engineering.upenn.edu |
-| Ray Lin | linray@engineering.upenn.edu |
+| Team Member Name | Email Address                  |
+| ---------------- | ------------------------------ |
+| Fangdong Yuan    | fangdong@engineering.upenn.edu |
+| Haoyu Shi        | haoy26@engineering.upenn.edu   |
+| Ray Lin          | linray@engineering.upenn.edu   |
 
-**GitHub Repository URL:** [https://github.com/upenn-embedded/ESE5190-MotionScribe](https://github.com/upenn-embedded/ESE5190-MotionScribe)<br>
+**GitHub Repository URL:** [https://github.com/upenn-embedded/ESE5190-MotionScribe](https://github.com/upenn-embedded/ESE5190-MotionScribe)
 **GitHub Pages Website URL:** To be added for final submission
 
 > This document describes the proposal and planned acceptance targets, not measured results. Hardware specifications, calibration parameters, and drawing performance will be verified during prototyping.
@@ -125,7 +125,7 @@ Drawing quality and workspace: We will compare lines, squares, circles, and hear
 
 ### 7. Bill of Materials (BOM)
 
-**Required course BOM Google Sheet:** [MotionScribe_ESE5190_BOM](https://drive.google.com/file/d/1oGcbcZs6X4E95i8KPaif6jIvDnsdnPWG/view?usp=sharing)
+**Required course BOM Google Sheet:** [MotionScribe_ESE5190_BOM](https://docs.google.com/spreadsheets/d/1VCsiXJAPiMa-_WpnE3LkOA2LIJMcT4hNMTmCHhwTUSQ/edit?gid=2084183882#gid=2084183882)
 
 The course budget is approximately $150 per team. The following costs match `MotionScribe_ESE5190_BOM`. These figures are planning estimates, not confirmed quotations; zero-cost items rely on course/lab loans, equipment, or materials stock.
 
@@ -259,17 +259,17 @@ To be added.
 
 Add each SRS requirement and its measured validation outcome after testing.
 
-| ID | Description | Validation Outcome |
-| --- | --- | --- |
-| To be completed | Add measured results after testing. | To be completed |
+| ID              | Description                         | Validation Outcome |
+| --------------- | ----------------------------------- | ------------------ |
+| To be completed | Add measured results after testing. | To be completed    |
 
 #### 3.2 Hardware Requirements Specification (HRS) Results
 
 Add each HRS requirement and its measured validation outcome after testing.
 
-| ID | Description | Validation Outcome |
-| --- | --- | --- |
-| To be completed | Add measured results after testing. | To be completed |
+| ID              | Description                         | Validation Outcome |
+| --------------- | ----------------------------------- | ------------------ |
+| To be completed | Add measured results after testing. | To be completed    |
 
 ### 4. Conclusion
 
