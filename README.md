@@ -52,4 +52,19 @@ git add -A -- HaoYu/
 git diff --cached --name-status
 git commit -m "Update HaoYu files"
 git push origin haoyu
+
+切换回main分支：
+# 检查修改
+git status
+git diff --stat
+
+# 保存两个文件的修改
+git add 文件1 文件2
+git commit -m "commit"
+
+# 切换回 main
+git switch main
+
+# 获取最新远程更新
+git pull --ff-only origin main
 ```
