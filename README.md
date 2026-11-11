@@ -59,8 +59,8 @@ git status
 git diff --stat
 
 # 保存两个文件的修改
-git add 文件1 文件2
-git commit -m "commit"
+git add 文件1 文件2 。。。
+git commit -m "commit名称"
 
 # 切换回 main
 git switch main
