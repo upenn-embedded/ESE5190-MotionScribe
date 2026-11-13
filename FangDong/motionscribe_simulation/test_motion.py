@@ -6,10 +6,10 @@ from pathlib import Path
 from kinematics import forward_kinematics, inverse_kinematics
 
 # 纸张坐标系中的正方形顶点（单位 mm）；最后一点回到起点
-PAPER_POINTS = [(60, 60), (90, 60), (60, 80), (50, 80), (50, 60)]
+PAPER_POINTS = [(50, 60), (90, 60), (60, 80), (50, 80), (50, 60)]
 
 # 假设纸张原点相对机器人底座偏移（mm），且纸张没有旋转
-OFFSET_X = 10.0
+OFFSET_X = 0.0
 OFFSET_Y = 0.0
 
 # 演示用的命令间隔；不是经过真实舵机验证的安全速度
