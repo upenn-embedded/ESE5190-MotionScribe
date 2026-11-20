@@ -13,6 +13,13 @@
  *
  * HOST_TEST: gcc -std=c11 -O2 -Wall -Wextra -DHOST_TEST \
  *                 STM32F411RE_Coordinate_IK_Servo_Bench.c -lm -o check_ik
+ *
+ * 核心流程：
+ * 1. inverse_kinematics()：把笛卡尔坐标 (x,y,z) 转为三个关节角。
+ * 2. forward_kinematics()：根据关节角反算坐标，用于检查逆解是否正确。
+ * 3. base_angle_to_pulse()：把底座偏转角转换为单舵机的安全 PWM 脉宽。
+ * 4. preflight()：运行前遍历所有插值轨迹，拒绝不可达或越界状态。
+ * 5. main()：重复执行线性插值轨迹；HOST_TEST 模式只做数值验证。
  */
 
 #include <stdbool.h>
@@ -33,6 +40,7 @@
 #define ARM_L1_MM             110.0f
 #define ARM_L2_MM              70.0f
 #define ARM_L3_MM             140.0f
+/* 以上三项分别表示底座高度和两段连杆长度，单位均为毫米。 */
 
 /* Conservative relative-movement settings for the detached SG92R ONLY.
  * 8 us/deg is an assumed demo scale, NOT a measured servo calibration.
@@ -53,6 +61,7 @@
 typedef struct { float x, y, z; } Cartesian;
 typedef struct { float base_deg, shoulder_deg, elbow_deg; } Joints;
 
+/* 测试轨迹中的四个笛卡尔路径点，单位均为毫米。 */
 static const Cartesian test_points[] = {
     {150.0f,   0.0f, 100.0f},
     {150.0f,  15.0f, 100.0f},
@@ -63,6 +72,7 @@ static const Cartesian test_points[] = {
 
 static bool unit_acos(float input, float *output_rad)
 {
+    /* acos() 的有效输入范围为 [-1,1]；先检查非有限值和明显越界值。 */
     if (!isfinite(input)) return false;
     if (input < -1.00001f || input > 1.00001f) return false;
     if (input < -1.0f) input = -1.0f;
@@ -79,6 +89,7 @@ static bool inverse_kinematics(Cartesian target, Joints *joint)
     if (joint == 0 || !isfinite(target.x) || !isfinite(target.y)
                    || !isfinite(target.z)) return false;
 
+    /* r：目标点在 XY 平面的水平距离；h：相对肩关节的垂直高度。 */
     const float r = sqrtf(target.x * target.x + target.y * target.y);
     const float h = target.z - ARM_L1_MM;
     const float d = sqrtf(r * r + h * h);
@@ -87,6 +98,7 @@ static bool inverse_kinematics(Cartesian target, Joints *joint)
 
     if (d < min_reach || d > max_reach || d < 0.001f) return false;
 
+    /* beta 为目标方向角，gamma 和 phi 来自余弦定理中的几何解。 */
     const float beta = atan2f(h, r);
     float gamma = 0.0f;
     float phi = 0.0f;
@@ -97,6 +109,7 @@ static bool inverse_kinematics(Cartesian target, Joints *joint)
                    / (2.0f * d * ARM_L3_MM), &phi)) return false;
 
     const float yaw = atan2f(target.y, target.x);
+    /* a、b 是肩部和肘部的几何角度，再转换为舵机标定角度。 */
     const float a = PI_F - gamma - beta;
     const float b = a - beta + phi;
 
@@ -117,6 +130,7 @@ static bool inverse_kinematics(Cartesian target, Joints *joint)
 /* FK consistent with the above idealized Adeept V5 model. */
 static Cartesian forward_kinematics(Joints joint)
 {
+    /* 将舵机角度转换为弧度，并按与逆解相同的连杆模型反算末端坐标。 */
     const float yaw = (90.0f - joint.base_deg) * TO_RADIANS;
     const float a = (joint.shoulder_deg - 15.0f) * TO_RADIANS;
     const float b = (joint.elbow_deg + 90.0f) * TO_RADIANS;
@@ -136,6 +150,7 @@ static Cartesian forward_kinematics(Joints joint)
 static bool base_angle_to_pulse(Joints joint, uint16_t *pulse_us)
 {
     if (pulse_us == 0) return false;
+    /* 以 1500 us 为 90 度参考点，按经验比例 8 us/度换算底座脉宽。 */
     const float pulse = (float)SERVO_CENTER_US
                       + DEMO_US_PER_DEG * (joint.base_deg - BASE_REFERENCE_DEG);
     if (!isfinite(pulse) || pulse < SERVO_MIN_US || pulse > SERVO_MAX_US)
@@ -146,6 +161,7 @@ static bool base_angle_to_pulse(Joints joint, uint16_t *pulse_us)
 
 static Cartesian mix(Cartesian from, Cartesian to, float alpha)
 {
+    /* 在相邻路径点之间按比例 alpha 做线性插值，alpha 从 0 到 1。 */
     Cartesian p = {
         from.x + (to.x - from.x) * alpha,
         from.y + (to.y - from.y) * alpha,
@@ -157,6 +173,7 @@ static Cartesian mix(Cartesian from, Cartesian to, float alpha)
 /* IK + FK numerical consistency + safe pulse conversion, in one interface. */
 static bool point_to_pulse(Cartesian p, uint16_t *pulse_us, Joints *angles)
 {
+    /* 一次完整转换：逆运动学 -> 正运动学校验 -> 底座脉宽换算。 */
     Joints j;
     if (!inverse_kinematics(p, &j)) return false;
     const Cartesian recovered = forward_kinematics(j);
@@ -171,6 +188,7 @@ static bool point_to_pulse(Cartesian p, uint16_t *pulse_us, Joints *angles)
 /* Verify every interpolated sample BEFORE allowing the sequence to run. */
 static bool preflight(void)
 {
+    /* 在真正启动舵机前，检查每条线段上的全部离散采样点。 */
     for (uint32_t segment = 1; segment < POINT_COUNT; ++segment) {
         for (uint32_t i = 0; i <= SEGMENT_STEPS; ++i) {
             const float a = (float)i / (float)SEGMENT_STEPS;
@@ -187,13 +205,14 @@ static bool preflight(void)
 /* Bench-only hardware setup. Uses CMSIS register declarations, not HAL. */
 static void clock_setup(void)
 {
+    /* 启用并确认 HSI 16 MHz，再由寄存器配置裸机系统时钟。 */
     RCC->CR |= RCC_CR_HSION;
     while ((RCC->CR & RCC_CR_HSIRDY) == 0U) { }
     RCC->CFGR &= ~(RCC_CFGR_SW | RCC_CFGR_HPRE |
                    RCC_CFGR_PPRE1 | RCC_CFGR_PPRE2);
     while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_HSI) { }
 
-    /* Allow FPU operations with GCC hard-float settings, if enabled. */
+    /* 使能 Cortex-M4 FPU，配合 GCC 硬件浮点设置运行三角函数等运算。 */
     SCB->CPACR |= (0xFUL << 20U);
     __DSB();
     __ISB();
@@ -201,6 +220,7 @@ static void clock_setup(void)
 
 static void led_setup(void)
 {
+    /* PA5 配置为板载 LD2 推挽输出；初始状态为熄灭。 */
     RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN;
     (void)RCC->AHB1ENR;
     GPIOA->MODER = (GPIOA->MODER & ~(3U << 10U)) | (1U << 10U);
@@ -211,6 +231,7 @@ static void led_setup(void)
 
 static void pwm_setup(void)
 {
+    /* 使能 GPIOC 和 TIM3；PC7 将通过 AF2 连接到 TIM3_CH2。 */
     RCC->AHB1ENR |= RCC_AHB1ENR_GPIOCEN;
     RCC->APB1ENR |= RCC_APB1ENR_TIM3EN;
     (void)RCC->APB1ENR;
@@ -220,11 +241,13 @@ static void pwm_setup(void)
     GPIOC->PUPDR &= ~(3U << 14U);
     GPIOC->AFR[0] = (GPIOC->AFR[0] & ~(0xFU << 28U)) | (2U << 28U);
 
+    /* 预分频为 1 MHz，计数周期 20 ms，对应舵机要求的 50 Hz PWM。 */
     TIM3->CR1 = 0U;
     TIM3->CCER &= ~TIM_CCER_CC2E;
     TIM3->PSC = 15U;
     TIM3->ARR = 19999U;
     TIM3->CCR2 = SERVO_CENTER_US;
+    /* PWM 模式 1：计数值小于 CCR2 时输出高电平，大于时输出低电平。 */
     TIM3->CCMR1 = (TIM3->CCMR1 & ~(TIM_CCMR1_CC2S | TIM_CCMR1_OC2M)) |
                   TIM_CCMR1_OC2PE | (6U << TIM_CCMR1_OC2M_Pos);
     TIM3->CCER &= ~TIM_CCER_CC2P;
@@ -235,12 +258,13 @@ static void pwm_setup(void)
 
 static void servo_set_pulse_us(uint16_t us)
 {
-    /* preflight guarantees that these commands are inside the tested range */
+    /* preflight 已保证脉宽安全；这里直接写入 TIM3 通道比较寄存器。 */
     TIM3->CCR2 = us;
 }
 
 static void delay_setup(void)
 {
+    /* SysTick 配置为约 1 ms 重载一次，仅用于该独立硬件测试。 */
     SysTick->CTRL = 0U;
     SysTick->LOAD = (CLOCK_HZ / 1000UL) - 1UL;
     SysTick->VAL = 0U;
@@ -250,6 +274,7 @@ static void delay_setup(void)
 static void delay_ms(uint32_t ms)
 {
     while (ms-- > 0U) {
+        /* 等待 COUNTFLAG 表示一次 1 ms 周期已经结束。 */
         (void)SysTick->CTRL;
         while ((SysTick->CTRL & SysTick_CTRL_COUNTFLAG_Msk) == 0U) { }
     }
@@ -268,6 +293,7 @@ static void error_signal_forever(void)
 
 int main(void)
 {
+    /* 初始化硬件，并先将舵机停在中位等待 1 秒。 */
     clock_setup();
     led_setup();
     pwm_setup();
@@ -275,9 +301,10 @@ int main(void)
     servo_set_pulse_us(SERVO_CENTER_US);
     delay_ms(1000U);
 
-    /* Invalid target -> hold center and blink LED quickly. */
+    /* 任何坐标或脉宽预检失败时，舵机回中并快速闪烁 LED 报错。 */
     if (!preflight()) error_signal_forever();
 
+    /* 正常模式：循环执行所有路径点和中间插值采样。 */
     for (;;) {
         for (uint32_t segment = 1; segment < POINT_COUNT; ++segment) {
             GPIOA->BSRR = (1U << 5U); /* one blink per Cartesian segment */
@@ -299,6 +326,7 @@ int main(void)
 #else /* HOST_TEST: numerical checks, no STM32 dependencies */
 int main(void)
 {
+    /* HOST_TEST 模式下先运行轨迹预检，不访问任何 STM32 寄存器。 */
     if (!preflight()) {
         puts("PRE-FLIGHT FAILED");
         return 1;
