@@ -1,0 +1,106 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(nucleo_f411re_baremetal LANGUAGES C ASM)
+
+option(BUILD_SERVO_PWM_TEST "Build the SG92R servo PWM bench test" OFF)
+option(BUILD_COORDINATE_IK_TEST "Build the coordinate IK servo bench test" OFF)
+
+set(STM32_DFP_ROOT "$ENV{CMSIS_PACK_ROOT}")
+if(NOT STM32_DFP_ROOT)
+    set(STM32_DFP_ROOT "$ENV{LOCALAPPDATA}/stm32cube/packs")
+endif()
+
+file(GLOB STM32_DFP_CANDIDATES LIST_DIRECTORIES TRUE
+    "${STM32_DFP_ROOT}/STMicroelectronics/stm32f4xx_dfp/*")
+list(SORT STM32_DFP_CANDIDATES)
+list(REVERSE STM32_DFP_CANDIDATES)
+
+set(STM32F4_DFP_DIR "")
+foreach(candidate IN LISTS STM32_DFP_CANDIDATES)
+    if(EXISTS "${candidate}/Source/startup_stm32f411xx.S")
+        set(STM32F4_DFP_DIR "${candidate}")
+        break()
+    endif()
+endforeach()
+
+if(NOT STM32F4_DFP_DIR)
+    message(FATAL_ERROR
+        "STM32F4 DFP not found. Install STMicroelectronics.stm32f4xx_dfp with the STM32Cube pack manager.")
+endif()
+
+set(STM32F411_LINKER_SCRIPT
+    "${STM32F4_DFP_DIR}/Source/Templates/gcc/linker/stm32f411xe_flash.ld")
+
+function(add_nucleo_executable target entry_point)
+    add_executable(${target}
+        "${entry_point}"
+        src/system_stm32f4xx.c
+        "${STM32F4_DFP_DIR}/Source/startup_stm32f411xx.S")
+
+    set_target_properties(${target} PROPERTIES SUFFIX ".elf")
+
+    target_compile_options(${target} PRIVATE
+        -mcpu=cortex-m4
+        -mthumb
+        -mfloat-abi=soft
+        -ffunction-sections
+        -fdata-sections
+        -Wall
+        -Wextra
+        "$<$<COMPILE_LANGUAGE:C>:-std=c11>")
+
+    target_link_options(${target} PRIVATE
+        -mcpu=cortex-m4
+        -mthumb
+        -mfloat-abi=soft
+        "-T${STM32F411_LINKER_SCRIPT}"
+        -Wl,--gc-sections
+        "-Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/${target}.map"
+        --specs=nosys.specs
+        -nostartfiles)
+
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND "${CMAKE_OBJCOPY}" -O ihex
+            "$<TARGET_FILE:${target}>"
+            "$<TARGET_FILE_DIR:${target}>/${target}.hex"
+        BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/${target}.hex"
+        VERBATIM)
+endfunction()
+
+add_nucleo_executable(nucleo_f411re src/main.c)
+
+if(BUILD_SERVO_PWM_TEST OR BUILD_COORDINATE_IK_TEST)
+    include(FetchContent)
+
+    # Populate only the header dependencies. The selected subdirectories have
+    # no CMake project, so no vendor targets are added to this build.
+    FetchContent_Declare(st_cmsis_device_f4
+        URL https://codeload.github.com/STMicroelectronics/cmsis-device-f4/tar.gz/refs/tags/v2.6.11
+        DOWNLOAD_NAME st-cmsis-device-f4-v2.6.11.tar.gz
+        URL_HASH SHA256=c0dce054b1cd53135a3763c97b6cdef02a96d2495c78d8677cdbf37114d47a0c
+        DOWNLOAD_EXTRACT_TIMESTAMP FALSE
+        SOURCE_SUBDIR Include)
+    FetchContent_Declare(arm_cmsis_core
+        URL https://codeload.github.com/ARM-software/CMSIS_5/tar.gz/refs/tags/5.9.0
+        DOWNLOAD_NAME arm-cmsis-5.9.0.tar.gz
+        URL_HASH SHA256=9ce693dd15c41f02506adda79323c077912b3211303ca0d9b28b8ebe735a7031
+        DOWNLOAD_EXTRACT_TIMESTAMP FALSE
+        SOURCE_SUBDIR CMSIS/Core/Include)
+    FetchContent_MakeAvailable(st_cmsis_device_f4 arm_cmsis_core)
+
+    function(add_nucleo_bench target entry_point)
+        add_nucleo_executable(${target} "${entry_point}")
+        target_include_directories(${target} SYSTEM PRIVATE
+            "${st_cmsis_device_f4_SOURCE_DIR}/Include"
+            "${arm_cmsis_core_SOURCE_DIR}/CMSIS/Core/Include")
+    endfunction()
+endif()
+
+if(BUILD_SERVO_PWM_TEST)
+    add_nucleo_bench(nucleo_f411re_servo_pwm tests/servo_bench.c)
+endif()
+
+if(BUILD_COORDINATE_IK_TEST)
+    add_nucleo_bench(nucleo_f411re_coordinate_ik tests/coordinate_ik_bench.c)
+    target_link_libraries(nucleo_f411re_coordinate_ik PRIVATE m)
+endif()
