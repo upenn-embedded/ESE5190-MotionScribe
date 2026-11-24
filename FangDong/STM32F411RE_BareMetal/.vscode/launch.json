@@ -51,6 +51,23 @@
         }
       ],
       "runEntry": "main"
+    },
+    {
+      "type": "stlinkgdbtarget",
+      "request": "launch",
+      "name": "Debug five-servo PWM bench test with ST-LINK",
+      "cwd": "${workspaceFolder}",
+      "deviceName": "STM32F411RET6",
+      "deviceCore": "Cortex-M4",
+      "svdPath": "${env:LOCALAPPDATA}/stm32cube/packs/STMicroelectronics/stm32f4xx_dfp/1.2.0/SVD/STM32F411.svd",
+      "serverInterface": "SWD",
+      "imagesAndSymbols": [
+        {
+          "imageFileName": "${workspaceFolder}/build/five-servo-pwm/nucleo_f411re_five_servo_pwm.elf",
+          "symbolFileName": "${workspaceFolder}/build/five-servo-pwm/nucleo_f411re_five_servo_pwm.elf"
+        }
+      ],
+      "runEntry": "main"
     }
   ]
 }

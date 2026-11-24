@@ -31,6 +31,15 @@
       "cacheVariables": {
         "BUILD_COORDINATE_IK_TEST": "ON"
       }
+    },
+    {
+      "name": "nucleo-f411re-five-servo-pwm",
+      "displayName": "NUCLEO-F411RE five-servo PWM bench test",
+      "inherits": "nucleo-f411re",
+      "binaryDir": "${sourceDir}/build/five-servo-pwm",
+      "cacheVariables": {
+        "BUILD_FIVE_SERVO_PWM_TEST": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -47,6 +56,11 @@
       "name": "nucleo-f411re-coordinate-ik",
       "configurePreset": "nucleo-f411re-coordinate-ik",
       "targets": ["nucleo_f411re_coordinate_ik"]
+    },
+    {
+      "name": "nucleo-f411re-five-servo-pwm",
+      "configurePreset": "nucleo-f411re-five-servo-pwm",
+      "targets": ["nucleo_f411re_five_servo_pwm"]
     }
   ]
 }

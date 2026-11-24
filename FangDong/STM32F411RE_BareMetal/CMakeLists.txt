@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 project(nucleo_f411re_baremetal LANGUAGES C ASM)
 
 option(BUILD_SERVO_PWM_TEST "Build the SG92R servo PWM bench test" OFF)
+option(BUILD_FIVE_SERVO_PWM_TEST "Build the five-servo PWM bench test" OFF)
 option(BUILD_COORDINATE_IK_TEST "Build the coordinate IK servo bench test" OFF)
 
 set(STM32_DFP_ROOT "$ENV{CMSIS_PACK_ROOT}")
@@ -69,7 +70,7 @@ endfunction()
 
 add_nucleo_executable(nucleo_f411re src/main.c)
 
-if(BUILD_SERVO_PWM_TEST OR BUILD_COORDINATE_IK_TEST)
+if(BUILD_SERVO_PWM_TEST OR BUILD_COORDINATE_IK_TEST OR BUILD_FIVE_SERVO_PWM_TEST)
     include(FetchContent)
 
     # Populate only the header dependencies. The selected subdirectories have
@@ -103,4 +104,8 @@ endif()
 if(BUILD_COORDINATE_IK_TEST)
     add_nucleo_bench(nucleo_f411re_coordinate_ik tests/coordinate_ik_bench.c)
     target_link_libraries(nucleo_f411re_coordinate_ik PRIVATE m)
+endif()
+
+if(BUILD_FIVE_SERVO_PWM_TEST)
+    add_nucleo_bench(nucleo_f411re_five_servo_pwm tests/five_servo_bench.c)
 endif()

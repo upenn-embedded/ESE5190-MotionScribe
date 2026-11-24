@@ -1,0 +1,732 @@
+/* Isolated Adeept servo bench for NUCLEO-F411RE. */
+#include <stdbool.h>
+#include <stdint.h>
+#include "stm32f411xe.h"
+#include "square_air_frames.h"
+
+enum {
+    /* 系统主频及 PWM 时基参数。 */
+    CORE_HZ = 84000000U,
+    PWM_TICK_HZ = 1000000U,
+    PWM_PERIOD_US = 20000U,
+    LED_PIN = 5U,
+    BUTTON_PIN = 13U
+};
+
+typedef struct {
+    /* 每一路舵机对应的 GPIO、复用功能及比较捕获寄存器。 */
+    GPIO_TypeDef *port;
+    uint8_t pin;
+    uint8_t af;
+    volatile uint32_t *compare;
+} ServoOutput;
+
+static const ServoOutput servos[] = {
+    /* Logical order follows the physical Adeept servo labels. */
+    {GPIOC,  7U, 2U, &TIM3->CCR2},  /* S1 base: D9 */
+    {GPIOB, 10U, 1U, &TIM2->CCR3},  /* S2 shoulder: D6 */
+    {GPIOB,  4U, 2U, &TIM3->CCR1},  /* S3 elbow: D5 */
+    {GPIOB,  3U, 1U, &TIM2->CCR2},  /* S4 wrist: D3 */
+    {GPIOB,  6U, 2U, &TIM4->CCR1}   /* S5 gripper: D10 */
+};
+
+static void clock_setup(void)
+{
+    /* 使用片内 HSI 时钟启动 PLL，并将系统时钟配置为 84 MHz。 */
+    RCC->CR |= RCC_CR_HSION;
+    while ((RCC->CR & RCC_CR_HSIRDY) == 0U) { }
+
+    RCC->CFGR &= ~RCC_CFGR_SW;
+    while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_HSI) { }
+
+    RCC->APB1ENR |= RCC_APB1ENR_PWREN;
+    (void)RCC->APB1ENR;
+    PWR->CR |= PWR_CR_VOS;  /* 设置电压调节范围为 Scale 1。 */
+    FLASH->ACR = (FLASH->ACR & ~FLASH_ACR_LATENCY) | FLASH_ACR_LATENCY_2WS;
+    while ((FLASH->ACR & FLASH_ACR_LATENCY) != FLASH_ACR_LATENCY_2WS) { }
+
+    RCC->CR &= ~RCC_CR_PLLON;
+    while ((RCC->CR & RCC_CR_PLLRDY) != 0U) { }
+
+    /* HSI 16 MHz / 16 * 336 / 4 = 84 MHz；PLL 的 Q 分频未使用。 */
+    RCC->PLLCFGR = (16U << RCC_PLLCFGR_PLLM_Pos) |
+                   (336U << RCC_PLLCFGR_PLLN_Pos) |
+                   (1U << RCC_PLLCFGR_PLLP_Pos) |
+                   (7U << RCC_PLLCFGR_PLLQ_Pos);
+    RCC->CFGR = (RCC->CFGR & ~(RCC_CFGR_HPRE | RCC_CFGR_PPRE1 |
+                               RCC_CFGR_PPRE2)) | RCC_CFGR_PPRE1_DIV2;
+    RCC->DCKCFGR &= ~RCC_DCKCFGR_TIMPRE; /* APB1 定时器时钟为 2 * 42 MHz。 */
+
+    RCC->CR |= RCC_CR_PLLON;
+    while ((RCC->CR & RCC_CR_PLLRDY) == 0U) { }
+    while ((PWR->CSR & PWR_CSR_VOSRDY) == 0U) { }
+    RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_SW) | RCC_CFGR_SW_PLL;
+    while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL) { }
+}
+
+static void start_pwm_timer(TIM_TypeDef *timer, uint32_t channels)
+{
+    /* 预分频后得到 1 MHz 时基，自动重装载值对应 20 ms 周期。 */
+    timer->PSC = (CORE_HZ / PWM_TICK_HZ) - 1U;
+    timer->ARR = PWM_PERIOD_US - 1U;
+    timer->CR1 = TIM_CR1_ARPE;
+    /* 先将预分频、周期及比较寄存器更新到定时器，再使能输出通道。 */
+    timer->EGR = TIM_EGR_UG;
+    timer->CCER = channels;
+    timer->CR1 |= TIM_CR1_CEN;
+}
+
+static void pwm_setup(void)
+{
+    /* 开启 TIM2、TIM3、TIM4 的 APB1 时钟，并复位定时器后重新配置。 */
+    RCC->APB1ENR |= RCC_APB1ENR_TIM2EN | RCC_APB1ENR_TIM3EN | RCC_APB1ENR_TIM4EN;
+    (void)RCC->APB1ENR;
+    RCC->APB1RSTR |= RCC_APB1RSTR_TIM2RST | RCC_APB1RSTR_TIM3RST |
+                     RCC_APB1RSTR_TIM4RST;
+    RCC->APB1RSTR &= ~(RCC_APB1RSTR_TIM2RST | RCC_APB1RSTR_TIM3RST |
+                       RCC_APB1RSTR_TIM4RST);
+
+    /* OCxM = 0b110：选择 PWM 模式 1；预装载功能使 CCR 在周期边界更新。 */
+    const uint32_t pwm_ch1 = TIM_CCMR1_OC1PE | (6U << TIM_CCMR1_OC1M_Pos);
+    const uint32_t pwm_ch2 = TIM_CCMR1_OC2PE | (6U << TIM_CCMR1_OC2M_Pos);
+    TIM2->CCMR1 = pwm_ch2;
+    TIM2->CCMR2 = TIM_CCMR2_OC3PE | (6U << TIM_CCMR2_OC3M_Pos);
+    TIM3->CCMR1 = pwm_ch1 | pwm_ch2;
+    TIM4->CCMR1 = pwm_ch1;
+
+    start_pwm_timer(TIM2, TIM_CCER_CC2E | TIM_CCER_CC3E);
+    start_pwm_timer(TIM3, TIM_CCER_CC1E | TIM_CCER_CC2E);
+    start_pwm_timer(TIM4, TIM_CCER_CC1E);
+}
+
+static void gpio_setup(void)
+{
+    /* 使能 LED、按键和舵机所使用的 GPIO 端口时钟。 */
+    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN | RCC_AHB1ENR_GPIOBEN | RCC_AHB1ENR_GPIOCEN;
+    (void)RCC->AHB1ENR;
+
+    GPIOA->BSRR = 1U << (LED_PIN + 16U);
+    GPIOA->MODER = (GPIOA->MODER & ~(3U << (2U * LED_PIN))) | (1U << (2U * LED_PIN));
+    /* B1 pulls PC13 low when pressed. */
+    GPIOC->MODER &= ~(3U << (2U * BUTTON_PIN));
+    GPIOC->PUPDR = (GPIOC->PUPDR & ~(3U << (2U * BUTTON_PIN))) |
+                  (1U << (2U * BUTTON_PIN));
+
+    for (unsigned i = 0U; i < sizeof(servos) / sizeof(servos[0]); ++i) {
+        /* 为每个舵机引脚选择定时器复用功能，并配置为推挽输出。 */
+        GPIO_TypeDef *port = servos[i].port;
+        uint32_t pin = servos[i].pin;
+        uint32_t afr_shift = 4U * (pin % 8U);
+        port->AFR[pin / 8U] = (port->AFR[pin / 8U] & ~(15U << afr_shift)) |
+                              ((uint32_t)servos[i].af << afr_shift);
+        port->OTYPER &= ~(1U << pin);
+        port->PUPDR &= ~(3U << (2U * pin));
+        port->MODER = (port->MODER & ~(3U << (2U * pin))) | (2U << (2U * pin));
+    }
+}
+
+static void serial_setup(void)
+{
+    /* PA2/PA3 复用为 AF7，连接 ST-LINK 虚拟串口；波特率为 115200 8N1。 */
+    RCC->APB1ENR |= RCC_APB1ENR_USART2EN;
+    (void)RCC->APB1ENR;
+    GPIOA->AFR[0] = (GPIOA->AFR[0] & ~((15U << 8U) | (15U << 12U))) |
+                     (7U << 8U) | (7U << 12U);
+    GPIOA->MODER = (GPIOA->MODER & ~((3U << 4U) | (3U << 6U))) |
+                   (2U << 4U) | (2U << 6U);
+    USART2->BRR = (CORE_HZ / 2U + 57600U) / 115200U;
+    USART2->CR1 = USART_CR1_UE | USART_CR1_TE | USART_CR1_RE;
+}
+
+static void serial_write(const char *message)
+{
+    /* 逐字节发送字符串，并等待发送寄存器为空。 */
+    while (*message != '\0') {
+        while ((USART2->SR & USART_SR_TXE) == 0U) { }
+        USART2->DR = (uint8_t)*message++;
+    }
+}
+
+static void serial_write_pulse(unsigned pulse_us)
+{
+    char digits[5] = {0};
+    for (unsigned i = sizeof(digits) - 1U; i != 0U; --i) {
+        digits[i - 1U] = (char)('0' + pulse_us % 10U);
+        pulse_us /= 10U;
+    }
+    serial_write(digits);
+}
+
+enum {
+    SERVO_COUNT = sizeof(servos) / sizeof(servos[0]),
+    SHOULDER_INDEX = 1U,
+    ELBOW_INDEX = 2U,
+    CENTER_US = 1472U,
+    JOG_US = 40U,
+    HOLD_MS = 3000U,
+    SWEEP_STEP_MS = 600U,
+    OFF_GAP_MS = 25U,
+    BETWEEN_SERVOS_MS = 400U,
+    TRAVEL_FRAME_MS = 20U,
+    TRAVEL_STEP_US = 4U,
+    TRAVEL_CENTER_MS = 400U,
+    TRAVEL_END_MS = 600U,
+    BUTTON_DEBOUNCE_MS = 25U,
+    BUTTON_MIN_HOLD_MS = 1000U,
+    BUTTON_MAX_HOLD_MS = 4000U
+};
+
+static const uint16_t sweep[] = {
+    CENTER_US, CENTER_US - JOG_US, CENTER_US,
+    CENTER_US + JOG_US, CENTER_US
+};
+
+/* Stay on the nominal raising side for the installed shoulder. */
+static const uint16_t shoulder_sweep[] = {1492U, 1502U, 1512U, 1502U, 1492U};
+
+/* Arduino command angles: S1 90 -> 180, S2 92 -> 132, S3 90 -> 60.
+ * These bench targets are for testing with the linkages removed.
+ */
+static const struct {
+    uint16_t start_us;
+    uint16_t end_us;
+    bool return_to_start;
+} unloaded_travel[] = {
+    {1472U, 2400U, true},
+    {1492U, 1905U, true},
+    {1472U, 1162U, false}
+};
+
+static const uint16_t *sweep_for(unsigned servo)
+{
+    return servo == SHOULDER_INDEX ? shoulder_sweep : sweep;
+}
+
+static volatile uint32_t milliseconds;
+static unsigned active_servo = SERVO_COUNT;
+static uint32_t started_at;
+static uint32_t stopped_at;
+static unsigned sweep_step;
+typedef enum { FIXED_PULSE, SMALL_SWEEP, UNLOADED_TRAVEL } OutputMode;
+static OutputMode output_mode;
+static unsigned queued_travel = SERVO_COUNT;
+static enum { IDLE, FULL_TEST, DRY_RUN } sequence;
+static unsigned next_servo;
+/* Read via SWD. A completed channel sets its bit; all five gives 0x1f. */
+static volatile uint32_t completed_mask;
+
+enum {
+    SQUARE_JOINTS = 3U,
+    WRIST_INDEX = 3U,
+    SQUARE_PREP_DWELL_MS = 600U,
+    SQUARE_PREP_MS = 2800U,
+    PEN_JOG_US = 10U,
+    PEN_JOG_RATE_US = 2U,
+    SHOULDER_TRIM_LIMIT_US = 60,
+    ELBOW_TRIM_LIMIT_US = 40,
+    SQUARE_KNOT_TICKS = SQUARE_SAMPLE_MS / TRAVEL_FRAME_MS,
+    SQUARE_LAST_FRAME = (sizeof(square_knots) / sizeof(square_knots[0]) - 1U) *
+                        SQUARE_KNOT_TICKS
+};
+
+static enum {
+    SQUARE_OFF, SQUARE_ARMED, SQUARE_APPROACH, SQUARE_READY, SQUARE_RUNNING, SQUARE_DONE,
+    SQUARE_JOGGING
+} square_state;
+static unsigned square_frame;
+static unsigned jog_joint;
+static unsigned jog_target_us;
+
+void SysTick_Handler(void)
+{
+    ++milliseconds;
+}
+
+static bool button_pressed(void)
+{
+    return (GPIOC->IDR & (1U << BUTTON_PIN)) == 0U;
+}
+
+static bool busy(void)
+{
+    return sequence != IDLE || active_servo != SERVO_COUNT || square_state >= SQUARE_APPROACH;
+}
+
+static void set_pulse(unsigned servo, unsigned pulse)
+{
+    if (sequence != DRY_RUN) {
+        *servos[servo].compare = pulse;
+    }
+}
+
+static void stop_output(void)
+{
+    if (active_servo == SERVO_COUNT) {
+        return;
+    }
+
+    *servos[active_servo].compare = 0U;
+    active_servo = SERVO_COUNT;
+    stopped_at = milliseconds;
+    GPIOA->BSRR = 1U << (LED_PIN + 16U);
+    serial_write("PWM OFF\r\n");
+}
+
+static void disarm_travel(void)
+{
+    if (queued_travel != SERVO_COUNT) {
+        queued_travel = SERVO_COUNT;
+        GPIOA->BSRR = 1U << (LED_PIN + 16U);
+    }
+}
+
+static void stop_square(void)
+{
+    if (square_state >= SQUARE_APPROACH) {
+        for (unsigned joint = 0U; joint <= WRIST_INDEX; ++joint) {
+            set_pulse(joint, 0U);
+        }
+        stopped_at = milliseconds;
+        serial_write("Square PWM OFF.\r\n");
+    }
+    if (square_state != SQUARE_OFF) {
+        GPIOA->BSRR = 1U << (LED_PIN + 16U);
+        square_state = SQUARE_OFF;
+    }
+}
+
+static void abort_test(void)
+{
+    disarm_travel();
+    stop_square();
+    stop_output();
+    sequence = IDLE;
+}
+
+static void start_output(unsigned index, unsigned pulse_us, OutputMode mode)
+{
+    active_servo = index;
+    output_mode = mode;
+    sweep_step = 0U;
+    started_at = milliseconds;
+    set_pulse(index, mode == SMALL_SWEEP ? sweep_for(index)[0] : pulse_us);
+    GPIOA->BSRR = 1U << LED_PIN;
+    serial_write("S");
+    const char channel[] = {(char)('1' + index), '\0'};
+    serial_write(channel);
+    switch (mode) {
+    case SMALL_SWEEP:
+        serial_write(" sweep for 3 s.\r\n");
+        break;
+    case FIXED_PULSE:
+        serial_write(" fixed pulse for 3 s.\r\n");
+        break;
+    case UNLOADED_TRAVEL:
+        serial_write(" unloaded travel.\r\n");
+        break;
+    }
+}
+
+static void start_travel(unsigned index)
+{
+    disarm_travel();
+    start_output(index, unloaded_travel[index].start_us, UNLOADED_TRAVEL);
+}
+
+static unsigned travel_pulse(unsigned from, unsigned to, uint32_t elapsed, unsigned step_us)
+{
+    const unsigned span = from < to ? to - from : from - to;
+    const unsigned distance = (elapsed / TRAVEL_FRAME_MS) * step_us;
+    if (distance >= span) {
+        return to;
+    }
+    return from < to ? from + distance : from - distance;
+}
+
+static void update_travel(uint32_t elapsed)
+{
+    const unsigned start = unloaded_travel[active_servo].start_us;
+    const unsigned end = unloaded_travel[active_servo].end_us;
+    const unsigned span = start < end ? end - start : start - end;
+    const unsigned ramp_ms = ((span + TRAVEL_STEP_US - 1U) / TRAVEL_STEP_US) *
+                             TRAVEL_FRAME_MS;
+    const unsigned turn_at = TRAVEL_CENTER_MS + ramp_ms + TRAVEL_END_MS;
+    const unsigned finish_at = turn_at + ramp_ms + TRAVEL_CENTER_MS;
+    const bool returns = unloaded_travel[active_servo].return_to_start;
+    if (returns && elapsed >= finish_at) {
+        stop_output();
+        return;
+    }
+
+    unsigned pulse = start;
+    if (returns && elapsed >= turn_at) {
+        pulse = travel_pulse(end, start, elapsed - turn_at, TRAVEL_STEP_US);
+    } else if (elapsed >= TRAVEL_CENTER_MS) {
+        pulse = travel_pulse(start, end, elapsed - TRAVEL_CENTER_MS, TRAVEL_STEP_US);
+    }
+    if (*servos[active_servo].compare != pulse) {
+        set_pulse(active_servo, pulse);
+    }
+}
+
+static void report_pen_pose(void)
+{
+    serial_write("S2=");
+    serial_write_pulse(*servos[SHOULDER_INDEX].compare);
+    serial_write(" us  S3=");
+    serial_write_pulse(*servos[ELBOW_INDEX].compare);
+    serial_write(" us\r\n");
+}
+
+static bool at_square_start(void)
+{
+    return *servos[SHOULDER_INDEX].compare == square_knots[0][SHOULDER_INDEX] &&
+           *servos[ELBOW_INDEX].compare == square_knots[0][ELBOW_INDEX];
+}
+
+static void start_pen_jog(unsigned joint, char direction)
+{
+    if (square_state != SQUARE_READY || button_pressed()) {
+        serial_write("Jog requires the square ready pose and B1 released.\r\n");
+        return;
+    }
+    const int reference = square_knots[0][joint];
+    const int current = (int)*servos[joint].compare;
+    const int delta = direction == '+' ? (int)PEN_JOG_US : -(int)PEN_JOG_US;
+    const int target = current + delta;
+    const int trim_limit = joint == SHOULDER_INDEX ? SHOULDER_TRIM_LIMIT_US : ELBOW_TRIM_LIMIT_US;
+    if (target < reference - trim_limit || target > reference + trim_limit) {
+        serial_write("Jog limit reached. Measure the pen height before extending the range.\r\n");
+        return;
+    }
+    jog_joint = joint;
+    jog_target_us = (unsigned)target;
+    TIM3->SR = 0U;
+    square_state = SQUARE_JOGGING;
+}
+
+static void prepare_square(void)
+{
+    set_pulse(0U, square_knots[0][0]);
+    set_pulse(SHOULDER_INDEX, square_knots[0][SHOULDER_INDEX]);
+    set_pulse(ELBOW_INDEX, CENTER_US);
+    set_pulse(WRIST_INDEX, CENTER_US);
+    square_frame = 0U;
+    TIM3->SR = 0U;
+    square_state = SQUARE_APPROACH;
+    serial_write("Entering square start. Check clearance before the next B1 hold.\r\n");
+}
+
+static void update_square(void)
+{
+    const uint32_t now = milliseconds;
+    if (square_state == SQUARE_READY || square_state == SQUARE_DONE) {
+        GPIOA->BSRR = (now / 400U) % 2U == 0U ? 1U << LED_PIN : 1U << (LED_PIN + 16U);
+        return;
+    }
+    if ((square_state != SQUARE_APPROACH && square_state != SQUARE_RUNNING &&
+         square_state != SQUARE_JOGGING) ||
+        (TIM3->SR & TIM_SR_UIF) == 0U) {
+        return;
+    }
+    TIM3->SR = 0U;
+    /* TIM2 starts before TIM3. Queue all targets just after both roll over.
+     * If this boundary was missed, wait for the next one without skipping a target.
+     */
+    if (TIM2->CNT > 4000U || TIM3->CNT > 4000U) {
+        return;
+    }
+
+    if (square_state == SQUARE_JOGGING) {
+        const unsigned current = *servos[jog_joint].compare;
+        const unsigned pulse = travel_pulse(current, jog_target_us, TRAVEL_FRAME_MS, PEN_JOG_RATE_US);
+        set_pulse(jog_joint, pulse);
+        if (pulse == jog_target_us) {
+            square_state = SQUARE_READY;
+            report_pen_pose();
+        }
+        return;
+    }
+    ++square_frame;
+
+    if (square_state == SQUARE_APPROACH) {
+        const unsigned elapsed = square_frame * TRAVEL_FRAME_MS;
+        if (elapsed >= SQUARE_PREP_DWELL_MS) {
+            set_pulse(ELBOW_INDEX, travel_pulse(CENTER_US, square_knots[0][ELBOW_INDEX],
+                                               elapsed - SQUARE_PREP_DWELL_MS, TRAVEL_STEP_US));
+        }
+        if (elapsed >= SQUARE_PREP_MS) {
+            square_state = SQUARE_READY;
+            serial_write("Square ready. B1 to trace, or j 3 - to trim the pen pose.\r\n");
+        }
+        return;
+    }
+
+    const unsigned next_knot = (square_frame - 1U) / SQUARE_KNOT_TICKS + 1U;
+    const int tick = (int)((square_frame - 1U) % SQUARE_KNOT_TICKS + 1U);
+    for (unsigned joint = 0U; joint < SQUARE_JOINTS; ++joint) {
+        const int from = square_knots[next_knot - 1U][joint];
+        const int to = square_knots[next_knot][joint];
+        const int pulse = from + (to - from) * tick / (int)SQUARE_KNOT_TICKS;
+        set_pulse(joint, (unsigned)pulse);
+    }
+    if (square_frame == SQUARE_LAST_FRAME) {
+        square_state = SQUARE_DONE;
+        serial_write("Square closed. Holding start pose; B1 or x releases PWM.\r\n");
+    }
+}
+
+static void start_sequence(bool dry_run)
+{
+    if (busy() || button_pressed()) {
+        return;
+    }
+    disarm_travel();
+    stop_square();
+    completed_mask = 0U;
+    next_servo = 0U;
+    sequence = dry_run ? DRY_RUN : FULL_TEST;
+    serial_write(dry_run ? "Dry run; outputs stay off.\r\n" : "Five-servo test.\r\n");
+}
+
+static void start_single(unsigned index, unsigned pulse, bool sweep_requested)
+{
+    if (busy() || button_pressed() || milliseconds - stopped_at < OFF_GAP_MS) {
+        serial_write("Busy or B1 held. Wait for PWM OFF and retry.\r\n");
+        return;
+    }
+    disarm_travel();
+    stop_square();
+    start_output(index, pulse, sweep_requested ? SMALL_SWEEP : FIXED_PULSE);
+}
+
+static void update_output(void)
+{
+    if (active_servo == SERVO_COUNT) {
+        if (sequence != IDLE && !button_pressed() &&
+            milliseconds - stopped_at >= BETWEEN_SERVOS_MS) {
+            start_output(next_servo, CENTER_US, SMALL_SWEEP);
+            ++next_servo;
+        }
+        return;
+    }
+
+    const uint32_t elapsed = milliseconds - started_at;
+    if (output_mode == UNLOADED_TRAVEL) {
+        update_travel(elapsed);
+        return;
+    }
+    if (elapsed >= HOLD_MS) {
+        const unsigned finished = active_servo;
+        stop_output();
+        if (sequence != IDLE) {
+            completed_mask |= 1U << finished;
+            if (next_servo == SERVO_COUNT) {
+                sequence = IDLE;
+                serial_write("Five-servo test complete.\r\n");
+            }
+        }
+    } else if (output_mode == SMALL_SWEEP) {
+        const unsigned step = elapsed / SWEEP_STEP_MS;
+        if (step != sweep_step) {
+            sweep_step = step;
+            set_pulse(active_servo, sweep_for(active_servo)[step]);
+        }
+    }
+}
+
+static void poll_button(void)
+{
+    /* Require a stable release at boot before accepting a new press. */
+    static bool last_pressed = true;
+    static bool stable_pressed = true;
+    static bool begin_on_release;
+    static uint32_t changed_at;
+    static uint32_t pressed_at;
+
+    const uint32_t now = milliseconds;
+    const bool pressed = button_pressed();
+    if (pressed != last_pressed) {
+        last_pressed = pressed;
+        changed_at = now;
+    }
+    if (pressed == stable_pressed || now - changed_at < BUTTON_DEBOUNCE_MS) {
+        return;
+    }
+    stable_pressed = pressed;
+    if (pressed) {
+        begin_on_release = !busy() || square_state == SQUARE_READY;
+        pressed_at = now;
+        if (!begin_on_release) {
+            abort_test();
+        }
+    } else if (begin_on_release) {
+        begin_on_release = false;
+        const uint32_t held = now - pressed_at;
+        const bool long_press = held >= BUTTON_MIN_HOLD_MS && held <= BUTTON_MAX_HOLD_MS;
+        if (square_state == SQUARE_READY) {
+            if (!long_press) {
+                stop_square();
+            } else if (!at_square_start()) {
+                serial_write("Square blocked at trimmed pose. Jog back to the start first.\r\n");
+                report_pen_pose();
+            } else {
+                square_frame = 0U;
+                TIM3->SR = 0U;
+                square_state = SQUARE_RUNNING;
+                GPIOA->BSRR = 1U << LED_PIN;
+                serial_write("Tracing air square.\r\n");
+            }
+        } else if (long_press) {
+            if (square_state == SQUARE_ARMED) {
+                prepare_square();
+            } else if (queued_travel != SERVO_COUNT) {
+                start_travel(queued_travel);
+            } else {
+                start_sequence(false);
+            }
+        }
+    }
+}
+
+static void show_help(void)
+{
+    serial_write("Adeept V4 bench | 115200 8N1 | PWM off at boot\r\n"
+                 "S1=D9 S2=D6 S3=D5 S4=D3 S5=D10\r\n"
+                 "t 1       : S1 small unloaded sweep, then off\r\n"
+                 "S2 sweep: 1492..1512 us, ends at 1492 before PWM off\r\n"
+                 "r 1 / r 2 : select wide travel with linkage removed, then hold B1\r\n"
+                 "r 3       : unloaded S3 90 -> 60 deg, hold until B1 or x\r\n"
+                 "p 1 1472  : S1 fixed pulse 3 s (1432..1512 us)\r\n"
+                 "q: arm air square. B1 hold to approach; hold again when LED blinks.\r\n"
+                 "j 2 +/- or j 3 +/-: ready pose only, 10 us per jog; s shows held pulses.\r\n"
+                 "Pen trim limits from start: S2 +/-60 us, S3 +/-40 us.\r\n"
+                 "B1: hold 1..4 s and release to sweep S1..S5; press again to stop\r\n"
+                 "a: all five  d: dry run  s: status  x: stop PWM  ?: help\r\n");
+}
+
+static void handle_command(const char *line, unsigned length)
+{
+    if (length == 1U) {
+        switch (line[0]) {
+        case 'a':
+            start_sequence(false);
+            return;
+        case 'd':
+            start_sequence(true);
+            return;
+        case 'q':
+            if (!busy() && !button_pressed() && milliseconds - stopped_at >= OFF_GAP_MS) {
+                disarm_travel();
+                square_state = SQUARE_ARMED;
+                GPIOA->BSRR = 1U << LED_PIN;
+                serial_write("Square armed, PWM OFF. Clear the arm, then hold B1.\r\n");
+            }
+            return;
+        case 'x':
+            abort_test();
+            return;
+        case 's':
+            if (square_state == SQUARE_READY || square_state == SQUARE_JOGGING) {
+                report_pen_pose();
+                return;
+            }
+            serial_write(square_state == SQUARE_ARMED ? "Square armed, PWM OFF.\r\n" :
+                         busy() ? "Test in progress or holding.\r\n" :
+                         queued_travel == SERVO_COUNT ? "PWM OFF\r\n" : "Travel test armed. PWM OFF.\r\n");
+            return;
+        case '?':
+            show_help();
+            return;
+        }
+    }
+
+    if (length >= 3U && line[1] == ' ' && line[2] >= '1' && line[2] <= '5') {
+        const unsigned index = (unsigned)(line[2] - '1');
+        if (line[0] == 'j' && length == 5U && line[3] == ' ' &&
+            (index == SHOULDER_INDEX || index == ELBOW_INDEX) &&
+            (line[4] == '+' || line[4] == '-')) {
+            start_pen_jog(index, line[4]);
+            return;
+        }
+        if (length == 3U && line[0] == 'r' && index < sizeof(unloaded_travel) / sizeof(unloaded_travel[0])) {
+            if (!busy() && !button_pressed()) {
+                stop_square();
+                queued_travel = index;
+                GPIOA->BSRR = 1U << LED_PIN;
+                serial_write("Travel test armed. Unload the joint, then hold and release B1.\r\n");
+            }
+            return;
+        }
+        if (length == 3U && line[0] == 't') {
+            start_single(index, CENTER_US, true);
+            return;
+        }
+        if (length == 8U && line[0] == 'p' && line[3] == ' ') {
+            unsigned pulse_us = 0U;
+            for (unsigned i = 4U; i < length; ++i) {
+                if (line[i] < '0' || line[i] > '9') {
+                    serial_write("Invalid pulse. Use 1432..1512 us.\r\n");
+                    return;
+                }
+                pulse_us = pulse_us * 10U + (unsigned)(line[i] - '0');
+            }
+            if (pulse_us >= CENTER_US - JOG_US && pulse_us <= CENTER_US + JOG_US) {
+                start_single(index, pulse_us, false);
+            } else {
+                serial_write("Pulse out of range. Use 1432..1512 us.\r\n");
+            }
+            return;
+        }
+    }
+
+    serial_write("Invalid command. Enter ? for help.\r\n");
+}
+
+static void poll_serial(void)
+{
+    static char line[8];
+    static unsigned used;
+    static bool discard;
+
+    const uint32_t errors = USART_SR_ORE | USART_SR_FE | USART_SR_NE;
+    const uint32_t status = USART2->SR;
+    if ((status & (USART_SR_RXNE | errors)) == 0U) {
+        return;
+    }
+
+    const char byte = (char)(uint8_t)USART2->DR;
+    if ((status & errors) != 0U) {
+        discard = true;
+        return;
+    }
+    if (byte == '\r' || byte == '\n') {
+        if (!discard && used != 0U) {
+            handle_command(line, used);
+        }
+        used = 0U;
+        discard = false;
+    } else if (!discard && used < sizeof(line) && byte >= ' ' && byte <= '~') {
+        line[used++] = byte;
+    } else {
+        discard = true;
+    }
+}
+
+int main(void)
+{
+    clock_setup();
+    pwm_setup();
+    gpio_setup();
+    serial_setup();
+    SysTick_Config(CORE_HZ / 1000U);
+
+    show_help();
+
+    for (;;) {
+        poll_button();
+        update_square();
+        update_output();
+        poll_serial();
+    }
+}

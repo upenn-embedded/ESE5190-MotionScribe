@@ -21,8 +21,8 @@
 
 #define CLOCK_HZ       16000000UL
 #define SERVO_CENTER   1500U
-#define SERVO_LOW      1450U
-#define SERVO_HIGH     1550U
+#define SERVO_LOW      1300U
+#define SERVO_HIGH     1700U
 
 /* Use HSI at 16 MHz, AHB /1, APB1 /1 and APB2 /1.
  * Do not reuse this clock setup unreviewed in your final FreeRTOS project. */
@@ -77,7 +77,7 @@ static void pwm_setup(void)
     TIM3->CCER &= ~TIM_CCER_CC2E;
     TIM3->PSC = 15U;
     TIM3->ARR = 19999U;
-    TIM3->CCR2 = SERVO_CENTER;
+    TIM3->CCR2 = SERVO_LOW;
 
     /* OC2 选择 PWM 模式 1，并用预装载寄存器平滑更新周期和比较值。 */
     TIM3->CCMR1 = (TIM3->CCMR1 & ~(TIM_CCMR1_CC2S |
@@ -129,18 +129,18 @@ int main(void)
     pwm_setup();
     delay_setup();
 
-    /* 主循环依次输出中位、高位和低位脉宽，每个状态保持 1 秒。 */
+    /* 主循环依次输出低位、中位和高位脉宽，每个状态保持约 1 秒。 */
     for (;;) {
+        GPIOA->BSRR = (1U << 5U); /* LED 点亮，低位脉宽。 */
+        servo_set_pulse_us(SERVO_LOW);
+        delay_ms(1000U);
+
         GPIOA->BSRR = (1U << 5U); /* LED 点亮，中位脉宽。 */
         servo_set_pulse_us(SERVO_CENTER);
         delay_ms(1000U);
 
         GPIOA->BSRR = (1U << (5U + 16U)); /* LED 熄灭，高位脉宽。 */
         servo_set_pulse_us(SERVO_HIGH);
-        delay_ms(1000U);
-
-        GPIOA->BSRR = (1U << 5U); /* LED 点亮，低位脉宽。 */
-        servo_set_pulse_us(SERVO_LOW);
         delay_ms(1000U);
     }
 }
