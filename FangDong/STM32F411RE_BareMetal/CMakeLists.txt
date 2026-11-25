@@ -4,6 +4,9 @@ project(nucleo_f411re_baremetal LANGUAGES C ASM)
 
 option(BUILD_SERVO_PWM_TEST "Build the SG92R servo PWM bench test" OFF)
 option(BUILD_FIVE_SERVO_PWM_TEST "Build the five-servo PWM bench test" OFF)
+set(FANGDONG_WRITING_HEADER "" CACHE FILEPATH "Optional generated pen-path header for the five-servo bench")
+option(FANGDONG_WRITING_UPLOAD "Receive a bounded hover path over the bench UART" OFF)
+set(FANGDONG_RAY_CORE "" CACHE PATH "Ray Core sources for the I2C handwriting bench")
 option(BUILD_S2_HOME_BENCH_TEST "Build the isolated S2 Home bench test" OFF)
 option(BUILD_CIRCLE_DRY_RUN_BENCH "Build the no-motion UART circle replay bench" OFF)
 option(BUILD_CIRCLE_S1_MOTION_BENCH "Build the circle replay with B1-gated S1 jog" OFF)
@@ -112,6 +115,33 @@ endif()
 
 if(BUILD_FIVE_SERVO_PWM_TEST)
     add_nucleo_bench(nucleo_f411re_five_servo_pwm tests/five_servo_bench.c)
+    if(FANGDONG_RAY_CORE)
+        if(FANGDONG_WRITING_HEADER OR FANGDONG_WRITING_UPLOAD)
+            message(FATAL_ERROR "Select one handwriting input")
+        endif()
+        target_sources(nucleo_f411re_five_servo_pwm PRIVATE tests/writing_i2c_bench.c
+            "${FANGDONG_RAY_CORE}/Src/i2c_protocol.c"
+            "${FANGDONG_RAY_CORE}/Src/path_planner.c"
+            "${FANGDONG_RAY_CORE}/Src/kinematics.c"
+            "${FANGDONG_RAY_CORE}/Src/preset_library.c")
+        target_include_directories(nucleo_f411re_five_servo_pwm PRIVATE "${FANGDONG_RAY_CORE}/Inc")
+        target_compile_definitions(nucleo_f411re_five_servo_pwm PRIVATE
+            FANGDONG_WRITING_UPLOAD FANGDONG_WRITING_I2C MOTIONSCRIBE_PREIK_CAPTURE)
+        target_link_libraries(nucleo_f411re_five_servo_pwm PRIVATE m)
+    elseif(FANGDONG_WRITING_UPLOAD)
+        if(FANGDONG_WRITING_HEADER)
+            message(FATAL_ERROR "Choose either UART writing upload or a built-in writing path")
+        endif()
+        target_compile_definitions(nucleo_f411re_five_servo_pwm PRIVATE FANGDONG_WRITING_UPLOAD)
+    elseif(FANGDONG_WRITING_HEADER)
+        get_filename_component(writing_header "${FANGDONG_WRITING_HEADER}" ABSOLUTE
+                               BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+        if(NOT EXISTS "${writing_header}")
+            message(FATAL_ERROR "FANGDONG_WRITING_HEADER does not exist: ${writing_header}")
+        endif()
+        target_compile_definitions(nucleo_f411re_five_servo_pwm PRIVATE
+                                   FANGDONG_WRITING_HEADER="${writing_header}")
+    endif()
 endif()
 
 if(BUILD_CIRCLE_DRY_RUN_BENCH)

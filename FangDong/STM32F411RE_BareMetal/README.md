@@ -1,5 +1,8 @@
 # NUCLEO-F411RE bare-metal setup check
 
+当前触屏联调版的接线、B1、LED 状态、烧录和排查步骤见
+[MotionScribe 联调交接](../MotionScribe_Integration_Handoff.md)。
+
 This is a minimal, standalone CMake project for validating the Windows STM32
 toolchain. It is an environment smoke test, not course firmware.
 

@@ -2,9 +2,23 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "stm32f411xe.h"
+#ifdef FANGDONG_WRITING_I2C
+#include "writing_i2c_bench.h"
+#endif
 #ifndef S2_HOME_BENCH_US
 #include "square_air_frames.h"
+#if defined(FANGDONG_WRITING_UPLOAD)
+#define HAVE_PEN_CIRCLE_PLAN
+#define PEN_PATH_HOVER_ONLY
+#define PEN_PATH_NAME "Uploaded hover"
+enum { PEN_CIRCLE_FRAME_MS = 20U, PEN_CIRCLE_WRIST_US = 1472U };
+#elif defined(FANGDONG_WRITING_HEADER)
+#include FANGDONG_WRITING_HEADER
+#define PEN_PATH_NAME "Handwriting"
+#else
 #include "pen_circle_frames.h"
+#define PEN_PATH_NAME "Circle"
+#endif
 #endif
 
 enum {
@@ -51,8 +65,13 @@ static void clock_setup(void)
     RCC->APB1ENR |= RCC_APB1ENR_PWREN;
     (void)RCC->APB1ENR;
     PWR->CR |= PWR_CR_VOS;  /* 设置电压调节范围为 Scale 1。 */
-    FLASH->ACR = (FLASH->ACR & ~FLASH_ACR_LATENCY) | FLASH_ACR_LATENCY_2WS;
-    while ((FLASH->ACR & FLASH_ACR_LATENCY) != FLASH_ACR_LATENCY_2WS) { }
+#ifdef FANGDONG_WRITING_I2C
+    const uint32_t flash_latency = FLASH_ACR_LATENCY_3WS;
+#else
+    const uint32_t flash_latency = FLASH_ACR_LATENCY_2WS;
+#endif
+    FLASH->ACR = (FLASH->ACR & ~FLASH_ACR_LATENCY) | flash_latency;
+    while ((FLASH->ACR & FLASH_ACR_LATENCY) != flash_latency) { }
 
     RCC->CR &= ~RCC_CR_PLLON;
     while ((RCC->CR & RCC_CR_PLLRDY) != 0U) { }
@@ -185,6 +204,51 @@ static void serial_write_pulse(unsigned pulse_us)
 
 static volatile uint32_t milliseconds;
 
+#ifdef FANGDONG_WRITING_I2C
+static volatile struct {
+    uint32_t cfsr, hfsr, pc, lr, ticks, valid;
+} bench_fault_report;
+
+__attribute__((used, noinline, noreturn))
+static void record_hard_fault(const uint32_t *frame)
+{
+    extern uint32_t _estack;
+    bench_fault_report.cfsr = SCB->CFSR;
+    bench_fault_report.hfsr = SCB->HFSR;
+    if ((uintptr_t)frame >= SRAM_BASE &&
+        (uintptr_t)frame <= (uintptr_t)&_estack - 8U * sizeof(uint32_t) &&
+        ((uintptr_t)frame & 3U) == 0U) {
+        bench_fault_report.lr = frame[5];
+        bench_fault_report.pc = frame[6];
+    }
+    bench_fault_report.ticks = milliseconds;
+    bench_fault_report.valid = 1U;
+    // Release the target bus and signal a fault. The hardware timers continue
+    // the last valid pulses until the arm is supported and power is removed.
+    if ((RCC->APB1ENR & RCC_APB1ENR_I2C1EN) != 0U) {
+        I2C1->CR2 = 0U;
+        I2C1->CR1 = 0U;
+    }
+    if ((RCC->AHB1ENR & RCC_AHB1ENR_GPIOAEN) != 0U) {
+        GPIOA->BSRR = 1U << LED_PIN;
+    }
+    __DSB();
+    for (;;) { __NOP(); }
+}
+
+__attribute__((naked))
+void HardFault_Handler(void)
+{
+    __asm volatile (
+        "tst lr, #4\n"
+        "ite eq\n"
+        "mrseq r0, msp\n"
+        "mrsne r0, psp\n"
+        "b record_hard_fault\n"
+    );
+}
+#endif
+
 void SysTick_Handler(void)
 {
     ++milliseconds;
@@ -306,7 +370,11 @@ static const struct {
     bool return_to_start;
 } unloaded_travel[] = {
     {1472U, 2400U, true},
+#if defined(FANGDONG_S2_TRAVEL_1800) || defined(FANGDONG_WRITING_I2C)
+    {1486U, 1800U, true},
+#else
     {1492U, 1905U, true},
+#endif
     {1472U, 1162U, false}
 };
 
@@ -315,13 +383,13 @@ static const uint16_t *sweep_for(unsigned servo)
     return servo == SHOULDER_INDEX ? shoulder_sweep : sweep;
 }
 
-static unsigned active_servo = SERVO_COUNT;
+static volatile unsigned active_servo = SERVO_COUNT;
 static uint32_t started_at;
 static uint32_t stopped_at;
 static unsigned sweep_step;
 typedef enum { FIXED_PULSE, SMALL_SWEEP, UNLOADED_TRAVEL } OutputMode;
 static OutputMode output_mode;
-static unsigned queued_travel = SERVO_COUNT;
+static volatile unsigned queued_travel = SERVO_COUNT;
 static enum { IDLE, FULL_TEST, DRY_RUN } sequence;
 static unsigned next_servo;
 /* Read via SWD. A completed channel sets its bit; all five gives 0x1f. */
@@ -341,7 +409,7 @@ enum {
                         SQUARE_KNOT_TICKS
 };
 
-static enum {
+static volatile enum {
     SQUARE_OFF, SQUARE_ARMED, SQUARE_APPROACH, SQUARE_READY, SQUARE_RUNNING, SQUARE_DONE,
     SQUARE_JOGGING, CIRCLE_ARMED, CIRCLE_RUNNING
 } square_state;
@@ -354,9 +422,52 @@ static unsigned circle_frame_count;
 static bool circle_hover_complete;
 _Static_assert((unsigned)PEN_CIRCLE_FRAME_MS == (unsigned)TRAVEL_FRAME_MS,
                "Circle sampling must match the PWM period");
+#ifdef FANGDONG_WRITING_UPLOAD
+enum { WRITING_MAX_FRAMES = 5000U, WRITING_FRAME_BYTES = 6U };
+static uint16_t writing_frames[WRITING_MAX_FRAMES][SQUARE_JOINTS];
+static volatile uint32_t writing_rx_frames;
+#ifndef FANGDONG_WRITING_I2C
+enum { WRITING_RX_IDLE, WRITING_RX_LOADING, WRITING_RX_READY, WRITING_RX_REJECTED };
+static uint8_t writing_payload[2U + WRITING_MAX_FRAMES * WRITING_FRAME_BYTES + 4U];
+static volatile uint32_t writing_rx_status;
+static unsigned writing_magic_pos, writing_received, writing_expected;
+static uint32_t writing_last_at;
+#else
+_Static_assert((unsigned)SQUARE_JOINTS == WRITING_AXES, "Writing buffer axes");
+static uint16_t writing_approach_target[WRITING_AXES];
+
+bool writing_bench_claim(void)
+{
+    if ((square_state != SQUARE_OFF && square_state != SQUARE_READY) || button_pressed() ||
+        active_servo != SERVO_COUNT || queued_travel != SERVO_COUNT) {
+        return false;
+    }
+    writing_rx_frames = 0U;
+    return true;
+}
+
+uint16_t (*writing_bench_buffer(unsigned *capacity))[WRITING_AXES]
+{
+    *capacity = WRITING_MAX_FRAMES;
+    return writing_frames;
+}
+
+void writing_bench_publish(unsigned count)
+{
+    __DMB();
+    writing_rx_frames = count;
+}
+
+uint32_t writing_bench_millis(void)
+{
+    return milliseconds;
+}
+#endif
+#else
 _Static_assert(sizeof(pen_circle_hover_frames) > sizeof(pen_circle_hover_frames[0]) &&
                sizeof(pen_circle_draw_frames) > sizeof(pen_circle_draw_frames[0]),
                "Circle trajectories must include a start pose and motion");
+#endif
 #endif
 
 static bool busy(void)
@@ -445,8 +556,8 @@ static void start_output(unsigned index, unsigned pulse_us, OutputMode mode)
 
 static void start_travel(unsigned index)
 {
-    disarm_travel();
     start_output(index, unloaded_travel[index].start_us, UNLOADED_TRAVEL);
+    queued_travel = SERVO_COUNT;
 }
 
 static unsigned travel_pulse(unsigned from, unsigned to, uint32_t elapsed, unsigned step_us)
@@ -529,47 +640,93 @@ static void start_pen_jog(unsigned joint, char direction)
 #ifdef HAVE_PEN_CIRCLE_PLAN
 static void arm_pen_circle(bool draw)
 {
+#ifdef PEN_PATH_HOVER_ONLY
+    if (draw) {
+        serial_write("Paper contact disabled in the hover-only handwriting demonstration.\r\n");
+        return;
+    }
+#endif
     if (square_state != SQUARE_READY || button_pressed()) {
-        serial_write("Circle requires the held start pose. Use q and hold/release B1 first.\r\n");
+        serial_write(PEN_PATH_NAME " requires the held start pose. Use q and hold/release B1 first.\r\n");
         return;
     }
     if (draw && !circle_hover_complete) {
-        serial_write("Complete the hover circle with c before selecting C to draw.\r\n");
+        serial_write("Complete the hover path with c before selecting C to draw.\r\n");
         return;
     }
+#ifdef FANGDONG_WRITING_UPLOAD
+    const unsigned count = writing_rx_frames;
+    if (!count) {
+        serial_write("Send a valid hover packet first.\r\n");
+        return;
+    }
+    const uint16_t (*frames)[SQUARE_JOINTS] = writing_frames;
+#else
     const uint16_t (*frames)[SQUARE_JOINTS] = draw ? pen_circle_draw_frames : pen_circle_hover_frames;
+    const unsigned count = draw ? sizeof(pen_circle_draw_frames) / sizeof(pen_circle_draw_frames[0]) :
+                                  sizeof(pen_circle_hover_frames) / sizeof(pen_circle_hover_frames[0]);
+#endif
     for (unsigned joint = 0U; joint < SQUARE_JOINTS; ++joint) {
         if (*servos[joint].compare != frames[0][joint]) {
-            serial_write("Circle start pulse mismatch. Restore the measured pose.\r\n");
+            serial_write(PEN_PATH_NAME " start pulse mismatch. Restore the measured pose.\r\n");
             report_pen_pose();
             return;
         }
     }
     if (*servos[WRIST_INDEX].compare != PEN_CIRCLE_WRIST_US ||
         *servos[WRIST_INDEX + 1U].compare != 0U) {
-        serial_write("Circle requires the calibrated S4 pose and S5 off.\r\n");
+        serial_write(PEN_PATH_NAME " requires the calibrated S4 pose and S5 off.\r\n");
         return;
     }
+#ifdef FANGDONG_WRITING_I2C
+    __disable_irq();
+    if (writing_rx_frames != count) {
+        __enable_irq();
+        return;
+    }
+#endif
     circle_frames = frames;
-    circle_frame_count = draw ? sizeof(pen_circle_draw_frames) / sizeof(pen_circle_draw_frames[0]) :
-                               sizeof(pen_circle_hover_frames) / sizeof(pen_circle_hover_frames[0]);
+    circle_frame_count = count;
     square_state = CIRCLE_ARMED;
+#ifdef FANGDONG_WRITING_I2C
+    __enable_irq();
+#endif
     GPIOA->BSRR = 1U << LED_PIN;
-    serial_write(draw ? "Draw circle armed. Hold and release B1 to start.\r\n" :
-                        "Hover circle armed. Hold and release B1 to start.\r\n");
+    serial_write(draw ? PEN_PATH_NAME " draw armed. Hold and release B1 to start.\r\n" :
+                        PEN_PATH_NAME " hover armed. Hold and release B1 to start.\r\n");
 }
 #endif
 
 static void prepare_square(void)
 {
+#ifdef FANGDONG_WRITING_I2C
+    __disable_irq();
+    if (writing_rx_frames < 2U) {
+        __enable_irq();
+        return;
+    }
+    for (unsigned joint = 0U; joint < WRITING_AXES; ++joint) {
+        writing_approach_target[joint] = writing_frames[0][joint];
+    }
+    square_state = SQUARE_APPROACH;
+    __enable_irq();
+    for (unsigned joint = 0U; joint < WRITING_AXES; ++joint) {
+        set_pulse(joint, square_knots[0][joint]);
+    }
+#else
     set_pulse(0U, square_knots[0][0]);
     set_pulse(SHOULDER_INDEX, square_knots[0][SHOULDER_INDEX]);
     set_pulse(ELBOW_INDEX, CENTER_US);
+#endif
     set_pulse(WRIST_INDEX, CENTER_US);
     square_frame = 0U;
     TIM3->SR = 0U;
+#ifdef FANGDONG_WRITING_I2C
+    serial_write("Entering hover start. Wait for blinking before the next B1 hold.\r\n");
+#else
     square_state = SQUARE_APPROACH;
     serial_write("Entering square start. Check clearance before the next B1 hold.\r\n");
+#endif
 }
 
 static void update_square(void)
@@ -610,9 +767,13 @@ static void update_square(void)
             set_pulse(joint, circle_frames[square_frame][joint]);
         }
         if (square_frame == circle_frame_count - 1U) {
+#ifdef FANGDONG_WRITING_UPLOAD
+            circle_hover_complete = true;
+#else
             circle_hover_complete = circle_frames == pen_circle_hover_frames;
+#endif
             square_state = SQUARE_READY;
-            serial_write("Circle complete. Pen lifted; holding the recorded start pose.\r\n");
+            serial_write(PEN_PATH_NAME " complete. Pen lifted; holding the recorded start pose.\r\n");
         }
         return;
     }
@@ -620,6 +781,23 @@ static void update_square(void)
 
     if (square_state == SQUARE_APPROACH) {
         const unsigned elapsed = square_frame * TRAVEL_FRAME_MS;
+#ifdef FANGDONG_WRITING_I2C
+        if (elapsed < SQUARE_PREP_DWELL_MS) {
+            return;
+        }
+        bool ready = true;
+        for (unsigned joint = 0U; joint < WRITING_AXES; ++joint) {
+            const unsigned target = writing_approach_target[joint];
+            const unsigned pulse = travel_pulse(square_knots[0][joint], target,
+                                                elapsed - SQUARE_PREP_DWELL_MS, PEN_JOG_RATE_US);
+            set_pulse(joint, pulse);
+            ready = ready && pulse == target;
+        }
+        if (ready) {
+            square_state = SQUARE_READY;
+            serial_write("Hover ready. Hold and release B1 to replay.\r\n");
+        }
+#else
         if (elapsed >= SQUARE_PREP_DWELL_MS) {
             set_pulse(ELBOW_INDEX, travel_pulse(CENTER_US, square_knots[0][ELBOW_INDEX],
                                                elapsed - SQUARE_PREP_DWELL_MS, TRAVEL_STEP_US));
@@ -628,6 +806,7 @@ static void update_square(void)
             square_state = SQUARE_READY;
             serial_write("Square ready. B1 to trace, or j 3 - to trim the pen pose.\r\n");
         }
+#endif
         return;
     }
 
@@ -738,6 +917,14 @@ static void poll_button(void)
         begin_on_release = false;
         const uint32_t held = now - pressed_at;
         const bool long_press = held >= BUTTON_MIN_HOLD_MS && held <= BUTTON_MAX_HOLD_MS;
+#ifdef PEN_PATH_HOVER_ONLY
+        if (square_state == SQUARE_READY && long_press) {
+            arm_pen_circle(false);
+            if (square_state != CIRCLE_ARMED) {
+                return;
+            }
+        }
+#endif
 #ifdef HAVE_PEN_CIRCLE_PLAN
         if (square_state == CIRCLE_ARMED) {
             if (!long_press) {
@@ -769,7 +956,19 @@ static void poll_button(void)
             } else if (queued_travel != SERVO_COUNT) {
                 start_travel(queued_travel);
             } else {
+#if defined(FANGDONG_S2_TRAVEL_1800)
+                start_travel(SHOULDER_INDEX);
+#elif defined(FANGDONG_WRITING_UPLOAD)
+                if (writing_rx_frames) {
+                    prepare_square();
+                } else {
+                    serial_write("Send a valid hover packet first.\r\n");
+                }
+#elif defined(PEN_PATH_HOVER_ONLY)
+                prepare_square();
+#else
                 start_sequence(false);
+#endif
             }
         }
     }
@@ -777,6 +976,15 @@ static void poll_button(void)
 
 static void show_help(void)
 {
+#if defined(FANGDONG_S2_TRAVEL_1800)
+    serial_write("S2 unloaded only | D6 | 1486 to 1800 us and back | Disconnect linkage, then hold B1.\r\n");
+#elif defined(FANGDONG_WRITING_I2C)
+    serial_write("FangDong I2C hover bench | PB8 SCL, PB9 SDA, 0x42 | Submit on Pi, hold B1 twice.\r\n"
+                 "r 2 + Enter: arm S2 unloaded 1486..1800 us and back. Hold B1 to run.\r\n"
+                 "x + Enter: cancel S2 test. s + Enter: status.\r\n");
+#elif defined(FANGDONG_WRITING_UPLOAD)
+    serial_write("FangDong UART hover bench | 115200 8N1 | Send MSH1 packet, then hold B1 twice.\r\n");
+#else
     serial_write("Adeept V4 bench | 115200 8N1 | PWM off at boot\r\n"
                  "S1=D9 S2=D6 S3=D5 S4=D3 S5=D10\r\n"
                  "t 1       : S1 small unloaded sweep, then off\r\n"
@@ -784,13 +992,20 @@ static void show_help(void)
                  "r 1 / r 2 : select wide travel with linkage removed, then hold B1\r\n"
                  "r 3       : unloaded S3 90 -> 60 deg, hold until B1 or x\r\n"
                  "p 1 1472  : S1 fixed pulse 3 s (1432..1512 us)\r\n"
+#ifndef PEN_PATH_HOVER_ONLY
                  "q: arm air square. B1 hold to approach; hold again when LED blinks.\r\n"
+#endif
                  "j 2 +/- or j 3 +/-: ready pose only, 10 us per jog; s shows held pulses.\r\n"
                  "S2 installed direction: j 2 + reduces PWM to raise the shoulder.\r\n"
                  "Pen trim limits from start: S2 +/-60 us, S3 +/-40 us.\r\n"
-                 "c: hover circle; C: draw after hover. Both require a measured circle plan and B1.\r\n"
+#ifdef PEN_PATH_HOVER_ONLY
+                 "Handwriting demo: hold B1 to approach, then hold B1 again to replay in air.\r\n"
+#else
+                 PEN_PATH_NAME ": c to hover; C to draw after hover. B1 to start.\r\n"
+#endif
                  "B1: hold 1..4 s and release to sweep S1..S5; press again to stop\r\n"
                  "a: all five  d: dry run  s: status  x: stop PWM  ?: help\r\n");
+#endif
 }
 
 static void handle_command(const char *line, unsigned length)
@@ -816,7 +1031,7 @@ static void handle_command(const char *line, unsigned length)
 #ifdef HAVE_PEN_CIRCLE_PLAN
             arm_pen_circle(line[0] == 'C');
 #else
-            serial_write("Circle locked: generate pen_circle_frames.h from measured calibration.\r\n");
+            serial_write(PEN_PATH_NAME " locked: generate a trajectory from calibrated data.\r\n");
 #endif
             return;
         case 'x':
@@ -879,6 +1094,128 @@ static void handle_command(const char *line, unsigned length)
     serial_write("Invalid command. Enter ? for help.\r\n");
 }
 
+#if defined(FANGDONG_S2_TRAVEL_1800)
+static void poll_serial(void)
+{
+    const uint32_t errors = USART_SR_ORE | USART_SR_FE | USART_SR_NE;
+    const uint32_t status = USART2->SR;
+    if ((status & (USART_SR_RXNE | errors)) != 0U) {
+        const char byte = (char)(uint8_t)USART2->DR;
+        if ((status & errors) == 0U && (byte == 's' || byte == '?')) {
+            handle_command(&byte, 1U);
+        }
+    }
+}
+#elif defined(FANGDONG_WRITING_UPLOAD) && !defined(FANGDONG_WRITING_I2C)
+static uint16_t writing_word(unsigned offset)
+{
+    return (uint16_t)(writing_payload[offset] | ((uint16_t)writing_payload[offset + 1U] << 8U));
+}
+
+static bool validate_writing_packet(void)
+{
+    const unsigned body = writing_expected - 4U;
+    const uint32_t expected_crc = writing_word(body) | ((uint32_t)writing_word(body + 2U) << 16U);
+    uint32_t crc = UINT32_MAX;
+    for (unsigned i = 0U; i < body; ++i) {
+        crc ^= writing_payload[i];
+        for (unsigned bit = 0U; bit < 8U; ++bit) {
+            crc = (crc >> 1U) ^ ((crc & 1U) ? UINT32_C(0xedb88320) : 0U);
+        }
+    }
+    if ((crc ^ UINT32_MAX) != expected_crc) {
+        return false;
+    }
+    const unsigned count = writing_word(0U);
+    static const uint16_t low[] = {1432U, 1432U, 1101U};
+    static const uint16_t high[] = {1512U, 1552U, 1202U};
+    for (unsigned frame = 0U; frame < count; ++frame) {
+        for (unsigned axis = 0U; axis < SQUARE_JOINTS; ++axis) {
+            const uint16_t pulse = writing_word(2U + frame * WRITING_FRAME_BYTES + axis * 2U);
+            if (pulse < low[axis] || pulse > high[axis]) {
+                return false;
+            }
+            const int previous = frame ? writing_frames[frame - 1U][axis] : square_knots[0][axis];
+            const int change = (int)pulse - previous;
+            if (change < -2 || change > 2 ||
+                ((frame == 0U || frame == count - 1U) && pulse != square_knots[0][axis])) {
+                return false;
+            }
+            writing_frames[frame][axis] = pulse;
+        }
+    }
+    writing_rx_frames = count;
+    return true;
+}
+
+static void reject_writing_packet(void)
+{
+    writing_rx_frames = 0U;
+    writing_rx_status = WRITING_RX_REJECTED;
+    writing_magic_pos = 0U;
+}
+
+static void poll_serial(void)
+{
+    const bool can_receive = square_state == SQUARE_OFF || square_state == SQUARE_READY;
+    const uint32_t errors = USART_SR_ORE | USART_SR_FE | USART_SR_NE;
+    const uint32_t status = USART2->SR;
+    if (writing_rx_status == WRITING_RX_LOADING &&
+        (!can_receive || milliseconds - writing_last_at >= 750U)) {
+        reject_writing_packet();
+    }
+    if ((status & (USART_SR_RXNE | errors)) == 0U) {
+        return;
+    }
+    const uint8_t byte = (uint8_t)USART2->DR;
+    if (!can_receive || (status & errors) != 0U) {
+        if (writing_rx_status == WRITING_RX_LOADING) {
+            reject_writing_packet();
+        }
+        writing_magic_pos = 0U;
+        return;
+    }
+    if (writing_rx_status != WRITING_RX_LOADING) {
+        static const uint8_t magic[] = {'M', 'S', 'H', '1'};
+        if (byte == magic[writing_magic_pos]) {
+            if (++writing_magic_pos == sizeof(magic)) {
+                writing_magic_pos = 0U;
+                writing_rx_frames = 0U;
+                writing_received = 0U;
+                writing_expected = 0U;
+                writing_last_at = milliseconds;
+                writing_rx_status = WRITING_RX_LOADING;
+            }
+        } else {
+            writing_magic_pos = byte == magic[0] ? 1U : 0U;
+            if (byte == 's' || byte == '?') {
+                const char command = (char)byte;
+                handle_command(&command, 1U);
+            }
+        }
+        return;
+    }
+    writing_last_at = milliseconds;
+    writing_payload[writing_received++] = byte;
+    if (writing_received == 2U) {
+        const unsigned count = writing_word(0U);
+        if (count < 2U || count > WRITING_MAX_FRAMES) {
+            reject_writing_packet();
+            return;
+        }
+        writing_expected = 2U + count * WRITING_FRAME_BYTES + 4U;
+    }
+    if (writing_received == writing_expected) {
+        if (validate_writing_packet()) {
+            writing_rx_status = WRITING_RX_READY;
+            serial_write("Hover packet ready. B1 starts the two-step sequence.\r\n");
+        } else {
+            reject_writing_packet();
+            serial_write("Hover packet rejected.\r\n");
+        }
+    }
+}
+#else
 static void poll_serial(void)
 {
     static char line[8];
@@ -898,7 +1235,17 @@ static void poll_serial(void)
     }
     if (byte == '\r' || byte == '\n') {
         if (!discard && used != 0U) {
+#ifdef FANGDONG_WRITING_I2C
+            const bool status_command = used == 1U && (line[0] == 's' || line[0] == '?');
+            const bool arm_s2 = used == 3U && line[0] == 'r' && line[1] == ' ' && line[2] == '2';
+            const bool stop_s2 = used == 1U && line[0] == 'x' &&
+                                 (queued_travel == SHOULDER_INDEX || active_servo == SHOULDER_INDEX);
+            if (status_command || arm_s2 || stop_s2) {
+                handle_command(line, used);
+            }
+#else
             handle_command(line, used);
+#endif
         }
         used = 0U;
         discard = false;
@@ -908,19 +1255,31 @@ static void poll_serial(void)
         discard = true;
     }
 }
+#endif
 
 int main(void)
 {
     /* 先启动 Timer 并让 CCR 保持复位值 0，再将 PWM 接到 GPIO。 */
+#ifdef FANGDONG_WRITING_I2C
+    SCB->VTOR = FLASH_BASE;
+    __DSB();
+    __ISB();
+#endif
     clock_setup();
     pwm_setup();
     gpio_setup();
     serial_setup();
     SysTick_Config(CORE_HZ / 1000U);
 
+#ifdef FANGDONG_WRITING_I2C
+    writing_i2c_init();
+#endif
     show_help();
 
     for (;;) {
+#ifdef FANGDONG_WRITING_I2C
+        writing_i2c_service();
+#endif
         poll_button();
         update_square();
         update_output();
