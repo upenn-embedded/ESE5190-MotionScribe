@@ -21,7 +21,8 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "resample_demo.h"
+#include "i2c_transport.h"
+#include "motion_board.h"
 
 /* USER CODE END Includes */
 
@@ -96,6 +97,8 @@ int main(void)
   MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
 
+  i2c_target_init();
+  motion_demo();
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -105,7 +108,12 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    if (!g_resample_demo.done) resample_demo_run();
+    i2c_target_service();
+    motion_service();
+#ifdef MOTIONSCRIBE_PREIK_CAPTURE
+    if (motion_task_state() != TASK_PLANNING)
+#endif
+    __WFI();
   }
   /* USER CODE END 3 */
 }
