@@ -1,8 +1,11 @@
-/* Isolated Adeept servo bench for NUCLEO-F411RE. */
+/* NUCLEO-F411RE 台架测试。S2 Home 模式仅用于独立硬件验证。 */
 #include <stdbool.h>
 #include <stdint.h>
 #include "stm32f411xe.h"
+#ifndef S2_HOME_BENCH_US
 #include "square_air_frames.h"
+#include "pen_circle_frames.h"
+#endif
 
 enum {
     /* 系统主频及 PWM 时基参数。 */
@@ -22,12 +25,18 @@ typedef struct {
 } ServoOutput;
 
 static const ServoOutput servos[] = {
-    /* Logical order follows the physical Adeept servo labels. */
+    /* 软件按 S1–S5 排列。台架接线应逐根核对，尤其是 D6/S2 与 D5/S3。 */
     {GPIOC,  7U, 2U, &TIM3->CCR2},  /* S1 base: D9 */
     {GPIOB, 10U, 1U, &TIM2->CCR3},  /* S2 shoulder: D6 */
     {GPIOB,  4U, 2U, &TIM3->CCR1},  /* S3 elbow: D5 */
     {GPIOB,  3U, 1U, &TIM2->CCR2},  /* S4 wrist: D3 */
     {GPIOB,  6U, 2U, &TIM4->CCR1}   /* S5 gripper: D10 */
+};
+
+enum {
+    SERVO_COUNT = sizeof(servos) / sizeof(servos[0]),
+    SHOULDER_INDEX = 1U,
+    BUTTON_DEBOUNCE_MS = 25U
 };
 
 static void clock_setup(void)
@@ -64,14 +73,20 @@ static void clock_setup(void)
     while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL) { }
 }
 
-static void start_pwm_timer(TIM_TypeDef *timer, uint32_t channels)
+static void load_pwm_timebase(TIM_TypeDef *timer)
 {
     /* 预分频后得到 1 MHz 时基，自动重装载值对应 20 ms 周期。 */
     timer->PSC = (CORE_HZ / PWM_TICK_HZ) - 1U;
     timer->ARR = PWM_PERIOD_US - 1U;
     timer->CR1 = TIM_CR1_ARPE;
-    /* 先将预分频、周期及比较寄存器更新到定时器，再使能输出通道。 */
+    /* UG 将 PSC、ARR 和已写入的 CCR preload 装入当前周期。 */
     timer->EGR = TIM_EGR_UG;
+}
+
+#ifndef S2_HOME_BENCH_US
+static void start_pwm_timer(TIM_TypeDef *timer, uint32_t channels)
+{
+    load_pwm_timebase(timer);
     timer->CCER = channels;
     timer->CR1 |= TIM_CR1_CEN;
 }
@@ -98,6 +113,7 @@ static void pwm_setup(void)
     start_pwm_timer(TIM3, TIM_CCER_CC1E | TIM_CCER_CC2E);
     start_pwm_timer(TIM4, TIM_CCER_CC1E);
 }
+#endif
 
 static void gpio_setup(void)
 {
@@ -107,12 +123,22 @@ static void gpio_setup(void)
 
     GPIOA->BSRR = 1U << (LED_PIN + 16U);
     GPIOA->MODER = (GPIOA->MODER & ~(3U << (2U * LED_PIN))) | (1U << (2U * LED_PIN));
-    /* B1 pulls PC13 low when pressed. */
+    /* B1 按下时 PC13 为低电平。 */
     GPIOC->MODER &= ~(3U << (2U * BUTTON_PIN));
     GPIOC->PUPDR = (GPIOC->PUPDR & ~(3U << (2U * BUTTON_PIN))) |
                   (1U << (2U * BUTTON_PIN));
 
-    for (unsigned i = 0U; i < sizeof(servos) / sizeof(servos[0]); ++i) {
+#ifdef S2_HOME_BENCH_US
+    /* Home 台架只连接 S2 的 Timer 复用输出。未配置 Home 时 D6 由下拉保持低。 */
+    const unsigned first = SHOULDER_INDEX;
+    const unsigned end = SHOULDER_INDEX + 1U;
+    const uint32_t pull = 2U;
+#else
+    const unsigned first = 0U;
+    const unsigned end = SERVO_COUNT;
+    const uint32_t pull = 0U;
+#endif
+    for (unsigned i = first; i < end; ++i) {
         /* 为每个舵机引脚选择定时器复用功能，并配置为推挽输出。 */
         GPIO_TypeDef *port = servos[i].port;
         uint32_t pin = servos[i].pin;
@@ -120,7 +146,7 @@ static void gpio_setup(void)
         port->AFR[pin / 8U] = (port->AFR[pin / 8U] & ~(15U << afr_shift)) |
                               ((uint32_t)servos[i].af << afr_shift);
         port->OTYPER &= ~(1U << pin);
-        port->PUPDR &= ~(3U << (2U * pin));
+        port->PUPDR = (port->PUPDR & ~(3U << (2U * pin))) | (pull << (2U * pin));
         port->MODER = (port->MODER & ~(3U << (2U * pin))) | (2U << (2U * pin));
     }
 }
@@ -157,9 +183,97 @@ static void serial_write_pulse(unsigned pulse_us)
     serial_write(digits);
 }
 
+static volatile uint32_t milliseconds;
+
+void SysTick_Handler(void)
+{
+    ++milliseconds;
+}
+
+static bool button_pressed(void)
+{
+    return (GPIOC->IDR & (1U << BUTTON_PIN)) == 0U;
+}
+
+#ifdef S2_HOME_BENCH_US
+/* 0 表示未标定。非零值应来自本机 S2 的实测记录，并随 bench 镜像保存在 Flash。 */
+_Static_assert(S2_HOME_BENCH_US >= 0 && S2_HOME_BENCH_US < PWM_PERIOD_US,
+               "S2 Home must be zero or encode a pulse shorter than one PWM frame");
+
+static void request_s2_home(void)
+{
+    volatile uint32_t *compare = servos[SHOULDER_INDEX].compare;
+    if (S2_HOME_BENCH_US != 0U && *compare != S2_HOME_BENCH_US) {
+        *compare = S2_HOME_BENCH_US;
+    }
+}
+
+static void prepare_s2_home_pwm(void)
+{
+    RCC->APB1ENR |= RCC_APB1ENR_TIM2EN;
+    (void)RCC->APB1ENR;
+    RCC->APB1RSTR |= RCC_APB1RSTR_TIM2RST;
+    RCC->APB1RSTR &= ~RCC_APB1RSTR_TIM2RST;
+
+    /* TIM2 停止且 CH3 尚未使能时写入 Home，首个有效周期直接使用该脉宽。 */
+    TIM2->CCMR2 = TIM_CCMR2_OC3PE | (6U << TIM_CCMR2_OC3M_Pos);
+    request_s2_home();
+    load_pwm_timebase(TIM2);
+    /* 等待 UG 生效，避免更新事件在设置 CNT 后又把计数器清零。 */
+    while ((TIM2->SR & TIM_SR_UIF) == 0U) { }
+    TIM2->SR = 0U;
+    /* 接通 GPIO AF 前将 CNT 放在输出为低的区间。启动后的下一次回卷才产生上升沿。 */
+    TIM2->CNT = TIM2->ARR;
+    TIM2->CCER = TIM_CCER_CC3E;
+}
+
+static void poll_home_button(void)
+{
+    /* 上电先等一次稳定松开。之后每次稳定按下只处理一次。 */
+    static bool last_pressed = true;
+    static bool stable_pressed = true;
+    static uint32_t changed_at;
+    const uint32_t now = milliseconds;
+    const bool pressed = button_pressed();
+    if (pressed != last_pressed) {
+        last_pressed = pressed;
+        changed_at = now;
+    }
+    if (pressed != stable_pressed && now - changed_at >= BUTTON_DEBOUNCE_MS) {
+        stable_pressed = pressed;
+        if (pressed) {
+            request_s2_home();
+        }
+    }
+}
+
+int main(void)
+{
+    clock_setup();
+    prepare_s2_home_pwm();
+    gpio_setup();
+    if (S2_HOME_BENCH_US != 0U) {
+        TIM2->CR1 |= TIM_CR1_CEN;
+    }
+    serial_setup();
+    SysTick_Config(CORE_HZ / 1000U);
+
+    if (S2_HOME_BENCH_US == 0U) {
+        serial_write("S2 Home uncalibrated. PWM OFF.\r\n");
+    } else {
+        serial_write("S2 Home on D6: ");
+        serial_write_pulse(S2_HOME_BENCH_US);
+        serial_write(" us commanded. B1 requests the same target.\r\n");
+    }
+
+    for (;;) {
+        /* TIM2 持续输出目标脉宽。机械位置、负载和供电需在台架实测。 */
+        poll_home_button();
+    }
+}
+#else
+
 enum {
-    SERVO_COUNT = sizeof(servos) / sizeof(servos[0]),
-    SHOULDER_INDEX = 1U,
     ELBOW_INDEX = 2U,
     CENTER_US = 1472U,
     JOG_US = 40U,
@@ -171,7 +285,6 @@ enum {
     TRAVEL_STEP_US = 4U,
     TRAVEL_CENTER_MS = 400U,
     TRAVEL_END_MS = 600U,
-    BUTTON_DEBOUNCE_MS = 25U,
     BUTTON_MIN_HOLD_MS = 1000U,
     BUTTON_MAX_HOLD_MS = 4000U
 };
@@ -181,8 +294,8 @@ static const uint16_t sweep[] = {
     CENTER_US + JOG_US, CENTER_US
 };
 
-/* Stay on the nominal raising side for the installed shoulder. */
-static const uint16_t shoulder_sweep[] = {1492U, 1502U, 1512U, 1502U, 1492U};
+/* 在这台机械臂上，S2 脉宽减小会抬肩。 */
+static const uint16_t shoulder_sweep[] = {1492U, 1482U, 1472U, 1482U, 1492U};
 
 /* Arduino command angles: S1 90 -> 180, S2 92 -> 132, S3 90 -> 60.
  * These bench targets are for testing with the linkages removed.
@@ -202,7 +315,6 @@ static const uint16_t *sweep_for(unsigned servo)
     return servo == SHOULDER_INDEX ? shoulder_sweep : sweep;
 }
 
-static volatile uint32_t milliseconds;
 static unsigned active_servo = SERVO_COUNT;
 static uint32_t started_at;
 static uint32_t stopped_at;
@@ -231,21 +343,21 @@ enum {
 
 static enum {
     SQUARE_OFF, SQUARE_ARMED, SQUARE_APPROACH, SQUARE_READY, SQUARE_RUNNING, SQUARE_DONE,
-    SQUARE_JOGGING
+    SQUARE_JOGGING, CIRCLE_ARMED, CIRCLE_RUNNING
 } square_state;
 static unsigned square_frame;
 static unsigned jog_joint;
 static unsigned jog_target_us;
-
-void SysTick_Handler(void)
-{
-    ++milliseconds;
-}
-
-static bool button_pressed(void)
-{
-    return (GPIOC->IDR & (1U << BUTTON_PIN)) == 0U;
-}
+#ifdef HAVE_PEN_CIRCLE_PLAN
+static const uint16_t (*circle_frames)[SQUARE_JOINTS];
+static unsigned circle_frame_count;
+static bool circle_hover_complete;
+_Static_assert((unsigned)PEN_CIRCLE_FRAME_MS == (unsigned)TRAVEL_FRAME_MS,
+               "Circle sampling must match the PWM period");
+_Static_assert(sizeof(pen_circle_hover_frames) > sizeof(pen_circle_hover_frames[0]) &&
+               sizeof(pen_circle_draw_frames) > sizeof(pen_circle_draw_frames[0]),
+               "Circle trajectories must include a start pose and motion");
+#endif
 
 static bool busy(void)
 {
@@ -265,6 +377,7 @@ static void stop_output(void)
         return;
     }
 
+    /* CCR 为 0 会停止位置脉冲，关节可能失去保持力。 */
     *servos[active_servo].compare = 0U;
     active_servo = SERVO_COUNT;
     stopped_at = milliseconds;
@@ -282,6 +395,9 @@ static void disarm_travel(void)
 
 static void stop_square(void)
 {
+#ifdef HAVE_PEN_CIRCLE_PLAN
+    circle_hover_complete = false;
+#endif
     if (square_state >= SQUARE_APPROACH) {
         for (unsigned joint = 0U; joint <= WRIST_INDEX; ++joint) {
             set_pulse(joint, 0U);
@@ -392,7 +508,9 @@ static void start_pen_jog(unsigned joint, char direction)
     }
     const int reference = square_knots[0][joint];
     const int current = (int)*servos[joint].compare;
-    const int delta = direction == '+' ? (int)PEN_JOG_US : -(int)PEN_JOG_US;
+    const bool raise = direction == '+';
+    const bool increase_pulse = joint == SHOULDER_INDEX ? !raise : raise;
+    const int delta = increase_pulse ? (int)PEN_JOG_US : -(int)PEN_JOG_US;
     const int target = current + delta;
     const int trim_limit = joint == SHOULDER_INDEX ? SHOULDER_TRIM_LIMIT_US : ELBOW_TRIM_LIMIT_US;
     if (target < reference - trim_limit || target > reference + trim_limit) {
@@ -401,9 +519,46 @@ static void start_pen_jog(unsigned joint, char direction)
     }
     jog_joint = joint;
     jog_target_us = (unsigned)target;
+#ifdef HAVE_PEN_CIRCLE_PLAN
+    circle_hover_complete = false;
+#endif
     TIM3->SR = 0U;
     square_state = SQUARE_JOGGING;
 }
+
+#ifdef HAVE_PEN_CIRCLE_PLAN
+static void arm_pen_circle(bool draw)
+{
+    if (square_state != SQUARE_READY || button_pressed()) {
+        serial_write("Circle requires the held start pose. Use q and hold/release B1 first.\r\n");
+        return;
+    }
+    if (draw && !circle_hover_complete) {
+        serial_write("Complete the hover circle with c before selecting C to draw.\r\n");
+        return;
+    }
+    const uint16_t (*frames)[SQUARE_JOINTS] = draw ? pen_circle_draw_frames : pen_circle_hover_frames;
+    for (unsigned joint = 0U; joint < SQUARE_JOINTS; ++joint) {
+        if (*servos[joint].compare != frames[0][joint]) {
+            serial_write("Circle start pulse mismatch. Restore the measured pose.\r\n");
+            report_pen_pose();
+            return;
+        }
+    }
+    if (*servos[WRIST_INDEX].compare != PEN_CIRCLE_WRIST_US ||
+        *servos[WRIST_INDEX + 1U].compare != 0U) {
+        serial_write("Circle requires the calibrated S4 pose and S5 off.\r\n");
+        return;
+    }
+    circle_frames = frames;
+    circle_frame_count = draw ? sizeof(pen_circle_draw_frames) / sizeof(pen_circle_draw_frames[0]) :
+                               sizeof(pen_circle_hover_frames) / sizeof(pen_circle_hover_frames[0]);
+    square_state = CIRCLE_ARMED;
+    GPIOA->BSRR = 1U << LED_PIN;
+    serial_write(draw ? "Draw circle armed. Hold and release B1 to start.\r\n" :
+                        "Hover circle armed. Hold and release B1 to start.\r\n");
+}
+#endif
 
 static void prepare_square(void)
 {
@@ -425,7 +580,7 @@ static void update_square(void)
         return;
     }
     if ((square_state != SQUARE_APPROACH && square_state != SQUARE_RUNNING &&
-         square_state != SQUARE_JOGGING) ||
+         square_state != SQUARE_JOGGING && square_state != CIRCLE_RUNNING) ||
         (TIM3->SR & TIM_SR_UIF) == 0U) {
         return;
     }
@@ -449,6 +604,20 @@ static void update_square(void)
     }
     ++square_frame;
 
+#ifdef HAVE_PEN_CIRCLE_PLAN
+    if (square_state == CIRCLE_RUNNING) {
+        for (unsigned joint = 0U; joint < SQUARE_JOINTS; ++joint) {
+            set_pulse(joint, circle_frames[square_frame][joint]);
+        }
+        if (square_frame == circle_frame_count - 1U) {
+            circle_hover_complete = circle_frames == pen_circle_hover_frames;
+            square_state = SQUARE_READY;
+            serial_write("Circle complete. Pen lifted; holding the recorded start pose.\r\n");
+        }
+        return;
+    }
+#endif
+
     if (square_state == SQUARE_APPROACH) {
         const unsigned elapsed = square_frame * TRAVEL_FRAME_MS;
         if (elapsed >= SQUARE_PREP_DWELL_MS) {
@@ -467,7 +636,12 @@ static void update_square(void)
     for (unsigned joint = 0U; joint < SQUARE_JOINTS; ++joint) {
         const int from = square_knots[next_knot - 1U][joint];
         const int to = square_knots[next_knot][joint];
-        const int pulse = from + (to - from) * tick / (int)SQUARE_KNOT_TICKS;
+        int pulse = from + (to - from) * tick / (int)SQUARE_KNOT_TICKS;
+        /* The old square table uses the nominal direction; circle frames
+         * already encode the installed S2 direction in the planner. */
+        if (joint == SHOULDER_INDEX) {
+            pulse = 2 * (int)square_knots[0][joint] - pulse;
+        }
         set_pulse(joint, (unsigned)pulse);
     }
     if (square_frame == SQUARE_LAST_FRAME) {
@@ -537,7 +711,7 @@ static void update_output(void)
 
 static void poll_button(void)
 {
-    /* Require a stable release at boot before accepting a new press. */
+    /* 此处处理扫描和轨迹测试。上电后先观察到稳定松开，再接受新按键。 */
     static bool last_pressed = true;
     static bool stable_pressed = true;
     static bool begin_on_release;
@@ -555,7 +729,7 @@ static void poll_button(void)
     }
     stable_pressed = pressed;
     if (pressed) {
-        begin_on_release = !busy() || square_state == SQUARE_READY;
+        begin_on_release = !busy() || square_state == SQUARE_READY || square_state == CIRCLE_ARMED;
         pressed_at = now;
         if (!begin_on_release) {
             abort_test();
@@ -564,6 +738,18 @@ static void poll_button(void)
         begin_on_release = false;
         const uint32_t held = now - pressed_at;
         const bool long_press = held >= BUTTON_MIN_HOLD_MS && held <= BUTTON_MAX_HOLD_MS;
+#ifdef HAVE_PEN_CIRCLE_PLAN
+        if (square_state == CIRCLE_ARMED) {
+            if (!long_press) {
+                stop_square();
+            } else {
+                square_frame = 0U;
+                TIM3->SR = 0U;
+                square_state = CIRCLE_RUNNING;
+            }
+            return;
+        }
+#endif
         if (square_state == SQUARE_READY) {
             if (!long_press) {
                 stop_square();
@@ -594,13 +780,15 @@ static void show_help(void)
     serial_write("Adeept V4 bench | 115200 8N1 | PWM off at boot\r\n"
                  "S1=D9 S2=D6 S3=D5 S4=D3 S5=D10\r\n"
                  "t 1       : S1 small unloaded sweep, then off\r\n"
-                 "S2 sweep: 1492..1512 us, ends at 1492 before PWM off\r\n"
+                 "S2 sweep: 1472..1492 us, ends at 1492 before PWM off\r\n"
                  "r 1 / r 2 : select wide travel with linkage removed, then hold B1\r\n"
                  "r 3       : unloaded S3 90 -> 60 deg, hold until B1 or x\r\n"
                  "p 1 1472  : S1 fixed pulse 3 s (1432..1512 us)\r\n"
                  "q: arm air square. B1 hold to approach; hold again when LED blinks.\r\n"
                  "j 2 +/- or j 3 +/-: ready pose only, 10 us per jog; s shows held pulses.\r\n"
+                 "S2 installed direction: j 2 + reduces PWM to raise the shoulder.\r\n"
                  "Pen trim limits from start: S2 +/-60 us, S3 +/-40 us.\r\n"
+                 "c: hover circle; C: draw after hover. Both require a measured circle plan and B1.\r\n"
                  "B1: hold 1..4 s and release to sweep S1..S5; press again to stop\r\n"
                  "a: all five  d: dry run  s: status  x: stop PWM  ?: help\r\n");
 }
@@ -622,6 +810,14 @@ static void handle_command(const char *line, unsigned length)
                 GPIOA->BSRR = 1U << LED_PIN;
                 serial_write("Square armed, PWM OFF. Clear the arm, then hold B1.\r\n");
             }
+            return;
+        case 'c':
+        case 'C':
+#ifdef HAVE_PEN_CIRCLE_PLAN
+            arm_pen_circle(line[0] == 'C');
+#else
+            serial_write("Circle locked: generate pen_circle_frames.h from measured calibration.\r\n");
+#endif
             return;
         case 'x':
             abort_test();
@@ -715,6 +911,7 @@ static void poll_serial(void)
 
 int main(void)
 {
+    /* 先启动 Timer 并让 CCR 保持复位值 0，再将 PWM 接到 GPIO。 */
     clock_setup();
     pwm_setup();
     gpio_setup();
@@ -730,3 +927,4 @@ int main(void)
         poll_serial();
     }
 }
+#endif

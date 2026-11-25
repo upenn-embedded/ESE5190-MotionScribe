@@ -4,6 +4,9 @@ project(nucleo_f411re_baremetal LANGUAGES C ASM)
 
 option(BUILD_SERVO_PWM_TEST "Build the SG92R servo PWM bench test" OFF)
 option(BUILD_FIVE_SERVO_PWM_TEST "Build the five-servo PWM bench test" OFF)
+option(BUILD_S2_HOME_BENCH_TEST "Build the isolated S2 Home bench test" OFF)
+option(BUILD_CIRCLE_DRY_RUN_BENCH "Build the no-motion UART circle replay bench" OFF)
+option(BUILD_CIRCLE_S1_MOTION_BENCH "Build the circle replay with B1-gated S1 jog" OFF)
 option(BUILD_COORDINATE_IK_TEST "Build the coordinate IK servo bench test" OFF)
 
 set(STM32_DFP_ROOT "$ENV{CMSIS_PACK_ROOT}")
@@ -70,7 +73,8 @@ endfunction()
 
 add_nucleo_executable(nucleo_f411re src/main.c)
 
-if(BUILD_SERVO_PWM_TEST OR BUILD_COORDINATE_IK_TEST OR BUILD_FIVE_SERVO_PWM_TEST)
+if(BUILD_SERVO_PWM_TEST OR BUILD_COORDINATE_IK_TEST OR BUILD_FIVE_SERVO_PWM_TEST OR
+   BUILD_S2_HOME_BENCH_TEST OR BUILD_CIRCLE_DRY_RUN_BENCH OR BUILD_CIRCLE_S1_MOTION_BENCH)
     include(FetchContent)
 
     # Populate only the header dependencies. The selected subdirectories have
@@ -108,4 +112,24 @@ endif()
 
 if(BUILD_FIVE_SERVO_PWM_TEST)
     add_nucleo_bench(nucleo_f411re_five_servo_pwm tests/five_servo_bench.c)
+endif()
+
+if(BUILD_CIRCLE_DRY_RUN_BENCH)
+    add_nucleo_bench(nucleo_f411re_circle_dry_run tests/circle_dry_run_bench.c)
+endif()
+
+if(BUILD_CIRCLE_S1_MOTION_BENCH)
+    add_nucleo_bench(nucleo_f411re_circle_s1_motion tests/circle_dry_run_bench.c)
+    target_compile_definitions(nucleo_f411re_circle_s1_motion PRIVATE CIRCLE_S1_MOTION_BENCH)
+endif()
+
+if(BUILD_S2_HOME_BENCH_TEST)
+    set(S2_HOME_US "0" CACHE STRING "Measured S2 Home pulse in microseconds (0 disables output)")
+    if(NOT S2_HOME_US MATCHES "^(0|[1-9][0-9]*)$" OR S2_HOME_US GREATER_EQUAL 20000)
+        message(FATAL_ERROR "S2_HOME_US must be 0 or a calibrated integer below 20000 us.")
+    endif()
+
+    add_nucleo_bench(nucleo_f411re_s2_home_bench tests/five_servo_bench.c)
+    target_compile_definitions(nucleo_f411re_s2_home_bench PRIVATE
+        "S2_HOME_BENCH_US=${S2_HOME_US}")
 endif()
