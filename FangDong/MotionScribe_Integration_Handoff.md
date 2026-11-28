@@ -98,30 +98,21 @@ Ray 分笔、曲线处理、自适应重采样
 
 遇到失败先保存**模式名、命令码、预设 ID 或点数、序列号和返回码**。SWD 可对照当前 ELF 的 `i2c_bench_report`（写、读、命令、返回码、硬件错误、外设恢复次数）、`g_motion`、`writing_rx_frames`、`square_state`、`square_frame`、`circle_hover_complete` 和 `bench_fault_report`。通过 `arm-none-eabi-nm` 查当前符号地址，重编后地址可能变化。
 
-## 07｜复现构建和烧录
+## 07｜当前构建入口与历史烧录记录
 
-- FangDong 的接入与规划适配在 [writing_i2c_bench.c](STM32F411RE_BareMetal/tests/writing_i2c_bench.c)，B1、LED、PWM 与串口诊断在 [five_servo_bench.c](STM32F411RE_BareMetal/tests/five_servo_bench.c)，编译入口在 [CMakeLists.txt](STM32F411RE_BareMetal/CMakeLists.txt)。
-- Ray 源码使用 commit **`7760674fc3a4ceb524f68e0ce46f33820c9fb640`**，路径为该 commit 下的 `Ray/Adaptive_Resampling/Core`。
-- 本轮实际烧录的文件是 `STM32F411RE_BareMetal/build/i2c-recovery/nucleo_f411re_five_servo_pwm.elf`，SHA-256 为 `87957452B9A97BC158A25641FF62AF4EC7EA6045188A53B9082A0938E26DD0FF`。构建目录由 Git 忽略，传给队友时需单独附镜像，或同步源码后用以下步骤编译。
-
-在 `FangDong/STM32F411RE_BareMetal` 的 PowerShell 里运行。需要 Git、`tar`、CMake、Ninja、ST GNU Arm 工具链和 STM32F4 Device Pack。若 CMake 没有加到 PATH，参考 [本项目 README](STM32F411RE_BareMetal/README.md) 的 STM32Cube 安装路径。
+- 当前 I2C 联调代码位于 [writing_i2c_bench.c](STM32F411RE_BareMetal/tests/firmware/communication/writing_i2c_bench.c)，B1、LED、PWM 与串口诊断位于 [five_servo_bench.c](STM32F411RE_BareMetal/tests/firmware/motion_control/five_servo_bench.c)，构建目标定义在 [CMakeLists.txt](STM32F411RE_BareMetal/CMakeLists.txt)。
+- Ray 源码固定使用 commit **`7760674fc3a4ceb524f68e0ce46f33820c9fb640`**。构建配置从本地 Git 对象库提取 `Ray/Adaptive_Resampling/Core`；缺少该对象时需先获取仓库的 `ray` 分支。
+- 在 `FangDong/STM32F411RE_BareMetal` 目录的 PowerShell 中构建当前 I2C 测试镜像：
 
 ```powershell
-$rayCommit = '7760674fc3a4ceb524f68e0ce46f33820c9fb640'
-$repo = git rev-parse --show-toplevel
-$rayRoot = Join-Path (Get-Location).Path 'build/ray-pinned'
-New-Item -ItemType Directory -Force -Path $rayRoot | Out-Null
-$archive = Join-Path $rayRoot 'ray-core.tar'
-git -C $repo archive --format=tar "--output=$archive" $rayCommit Ray/Adaptive_Resampling/Core
-if ($LASTEXITCODE) { throw 'Ray commit 不在本机，先 git fetch origin ray' }
-tar -xf $archive -C $rayRoot
-if ($LASTEXITCODE) { throw 'Ray 源码解包失败' }
-$rayCore = Join-Path $rayRoot 'Ray/Adaptive_Resampling/Core'
-cmake --preset nucleo-f411re-five-servo-pwm -B build/i2c-recovery "-DFANGDONG_RAY_CORE=$rayCore"
-if ($LASTEXITCODE) { throw 'CMake 配置失败' }
-cmake --build build/i2c-recovery --target nucleo_f411re_five_servo_pwm
+cmake --preset nucleo-f411re-writing-i2c-bench
+cmake --build --preset nucleo-f411re-writing-i2c-bench
 ```
 
-离线配置可追加 `-DFETCHCONTENT_SOURCE_DIR_ARM_CMSIS_CORE=<CMSIS_5 5.9.0 源码根目录>` 与 `-DFETCHCONTENT_SOURCE_DIR_ST_CMSIS_DEVICE_F4=<CMSIS Device F4 2.6.11 源码根目录>`。联调镜像必须设置 `FANGDONG_RAY_CORE`。请用独立的构建目录，避免沿用 UART 上传或生成头文件的旧配置。
+目标为 `nucleo_f411re_writing_i2c_bench`，产物位于
+`build/writing-i2c-bench/nucleo_f411re_writing_i2c_bench.elf`。CMake、Ninja、ST GNU Arm 工具链和 STM32F4 Device Pack 的安装要求见[固件工程 README](STM32F411RE_BareMetal/README.md)。
 
-烧录前支撑机械臂，关闭舵机独立电源，保留 STM32 USB。用 **STM32CubeProgrammer + ST-LINK / SWD** 下载上面的 ELF，启用 **Verify**，然后复位。启动后五路 PWM 应为零。先保持舵机断电验证 PING，再确认机械净空并按第 03 节运行。
+本交接记录中的历史镜像为 `build/i2c-recovery/nucleo_f411re_five_servo_pwm.elf`，记录的 SHA-256 是
+`87957452B9A97BC158A25641FF62AF4EC7EA6045188A53B9082A0938E26DD0FF`。该路径、旧目标名及哈希只描述历史构建，不是当前目标或当前源码的 ELF 证明。历史记录曾使用 STM32CubeProgrammer；当前工程的固件烧录统一使用 VS Code 中对应的 **Debug ... with ST-LINK** 配置，不使用命令行烧录工具。
+
+后续确需烧录时，先支撑机械臂并关闭舵机独立电源，再从 VS Code 的 **Run and Debug** 选择 **Debug MotionScribe I2C handwriting integration bench with ST-LINK**；该操作会将对应 ELF 写入开发板。本次工程整理、提交和推送不启动调试、不烧录。上板验证时先保持舵机断电测试 PING，再确认机械净空并按第 03 节运行。

@@ -1,3 +1,7 @@
+# Purpose: Select the bundled ARM GCC cross-compilers for STM32F411RE firmware.
+# Core Logic: Locate the newest installed ST GNU Arm toolchain and set C/ASM/objcopy tools.
+# Hardware Interface: Cortex-M4 bare-metal target; this file does not configure peripherals.
+# Run/Verify: Loaded automatically by each CMake configure preset.
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR cortex-m4)
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)

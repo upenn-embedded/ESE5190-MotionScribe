@@ -2,10 +2,10 @@
   "version": 6,
   "configurePresets": [
     {
-      "name": "nucleo-f411re",
-      "displayName": "NUCLEO-F411RE (ARM GCC + Ninja)",
+      "name": "nucleo-f411re-led-smoke",
+      "displayName": "NUCLEO-F411RE LED register-level smoke test",
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build",
+      "binaryDir": "${sourceDir}/build/led-smoke",
       "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake",
       "environment": {
         "PATH": "$env{LOCALAPPDATA}/stm32cube/bundles/ninja/1.13.2+st.1/bin;$penv{PATH}"
@@ -15,79 +15,118 @@
       }
     },
     {
-      "name": "nucleo-f411re-servo-pwm",
+      "name": "motionscribe-v4-1472",
+      "displayName": "MotionScribe V4 application (S4 fixed at 1472 us)",
+      "inherits": "nucleo-f411re-led-smoke",
+      "binaryDir": "${sourceDir}/build/motionscribe-v4-1472",
+      "cacheVariables": {
+        "BUILD_MOTIONSCRIBE_APP": "ON",
+        "MOTIONSCRIBE_V4_1472_GEOMETRY": "ON",
+        "MOTIONSCRIBE_ENABLE_SERVO_PWM": "ON",
+        "FETCHCONTENT_BASE_DIR": "${sourceDir}/build/d"
+      }
+    },
+    {
+      "name": "nucleo-f411re-servo-pwm-bench",
       "displayName": "NUCLEO-F411RE SG92R PWM bench test",
-      "inherits": "nucleo-f411re",
-      "binaryDir": "${sourceDir}/build/servo-pwm",
+      "inherits": "nucleo-f411re-led-smoke",
+      "binaryDir": "${sourceDir}/build/servo-pwm-bench",
       "cacheVariables": {
-        "BUILD_SERVO_PWM_TEST": "ON"
+        "BUILD_SERVO_PWM_TEST": "ON",
+        "FETCHCONTENT_BASE_DIR": "${sourceDir}/build/d"
       }
     },
     {
-      "name": "nucleo-f411re-coordinate-ik",
+      "name": "nucleo-f411re-coordinate-ik-bench",
       "displayName": "NUCLEO-F411RE coordinate IK servo bench test",
-      "inherits": "nucleo-f411re",
-      "binaryDir": "${sourceDir}/build/coordinate-ik",
+      "inherits": "nucleo-f411re-led-smoke",
+      "binaryDir": "${sourceDir}/build/coordinate-ik-bench",
       "cacheVariables": {
-        "BUILD_COORDINATE_IK_TEST": "ON"
+        "BUILD_COORDINATE_IK_TEST": "ON",
+        "FETCHCONTENT_BASE_DIR": "${sourceDir}/build/d"
       }
     },
     {
-      "name": "nucleo-f411re-five-servo-pwm",
+      "name": "nucleo-f411re-five-servo-bench",
       "displayName": "NUCLEO-F411RE five-servo PWM bench test",
-      "inherits": "nucleo-f411re",
-      "binaryDir": "${sourceDir}/build/five-servo-pwm",
+      "inherits": "nucleo-f411re-led-smoke",
+      "binaryDir": "${sourceDir}/build/five-servo-bench",
       "cacheVariables": {
-        "BUILD_FIVE_SERVO_PWM_TEST": "ON"
+        "BUILD_FIVE_SERVO_PWM_TEST": "ON",
+        "FETCHCONTENT_BASE_DIR": "${sourceDir}/build/d"
+      }
+    },
+    {
+      "name": "nucleo-f411re-writing-i2c-bench",
+      "displayName": "NUCLEO-F411RE MotionScribe I2C handwriting integration bench",
+      "inherits": "nucleo-f411re-led-smoke",
+      "binaryDir": "${sourceDir}/build/writing-i2c-bench",
+      "cacheVariables": {
+        "BUILD_WRITING_I2C_BENCH": "ON",
+        "FETCHCONTENT_BASE_DIR": "${sourceDir}/build/d"
       }
     },
     {
       "name": "nucleo-f411re-s2-home-bench",
       "displayName": "NUCLEO-F411RE isolated S2 Home bench test",
-      "inherits": "nucleo-f411re",
+      "inherits": "nucleo-f411re-led-smoke",
       "binaryDir": "${sourceDir}/build/s2-home-bench",
       "cacheVariables": {
-        "BUILD_S2_HOME_BENCH_TEST": "ON"
+        "BUILD_S2_HOME_BENCH_TEST": "ON",
+        "FETCHCONTENT_BASE_DIR": "${sourceDir}/build/d"
       }
     },
     {
-      "name": "nucleo-f411re-circle-dry-run",
+      "name": "nucleo-f411re-circle-uart-replay",
       "displayName": "NUCLEO-F411RE circle dry run over UART, GPIO low",
-      "inherits": "nucleo-f411re",
-      "binaryDir": "${sourceDir}/build/circle-dry-run",
+      "inherits": "nucleo-f411re-led-smoke",
+      "binaryDir": "${sourceDir}/build/circle-uart-replay",
       "cacheVariables": {
-        "BUILD_CIRCLE_DRY_RUN_BENCH": "ON"
+        "BUILD_CIRCLE_DRY_RUN_BENCH": "ON",
+        "FETCHCONTENT_BASE_DIR": "${sourceDir}/build/d"
       }
     },
     {
-      "name": "nucleo-f411re-circle-s1-motion",
+      "name": "nucleo-f411re-circle-s1-jog",
       "displayName": "NUCLEO-F411RE circle replay with B1-gated S1 jog",
-      "inherits": "nucleo-f411re",
-      "binaryDir": "${sourceDir}/build/circle-s1-motion",
+      "inherits": "nucleo-f411re-led-smoke",
+      "binaryDir": "${sourceDir}/build/circle-s1-jog",
       "cacheVariables": {
-        "BUILD_CIRCLE_S1_MOTION_BENCH": "ON"
+        "BUILD_CIRCLE_S1_MOTION_BENCH": "ON",
+        "FETCHCONTENT_BASE_DIR": "${sourceDir}/build/d"
       }
     }
   ],
   "buildPresets": [
     {
-      "name": "nucleo-f411re",
-      "configurePreset": "nucleo-f411re"
+      "name": "motionscribe-v4-1472",
+      "configurePreset": "motionscribe-v4-1472",
+      "targets": ["motionscribe_hover"]
     },
     {
-      "name": "nucleo-f411re-servo-pwm",
-      "configurePreset": "nucleo-f411re-servo-pwm",
-      "targets": ["nucleo_f411re_servo_pwm"]
+      "name": "nucleo-f411re-led-smoke",
+      "configurePreset": "nucleo-f411re-led-smoke",
+      "targets": ["nucleo_f411re_led_smoke"]
     },
     {
-      "name": "nucleo-f411re-coordinate-ik",
-      "configurePreset": "nucleo-f411re-coordinate-ik",
-      "targets": ["nucleo_f411re_coordinate_ik"]
+      "name": "nucleo-f411re-servo-pwm-bench",
+      "configurePreset": "nucleo-f411re-servo-pwm-bench",
+      "targets": ["nucleo_f411re_servo_pwm_bench"]
     },
     {
-      "name": "nucleo-f411re-five-servo-pwm",
-      "configurePreset": "nucleo-f411re-five-servo-pwm",
-      "targets": ["nucleo_f411re_five_servo_pwm"]
+      "name": "nucleo-f411re-coordinate-ik-bench",
+      "configurePreset": "nucleo-f411re-coordinate-ik-bench",
+      "targets": ["nucleo_f411re_coordinate_ik_bench"]
+    },
+    {
+      "name": "nucleo-f411re-five-servo-bench",
+      "configurePreset": "nucleo-f411re-five-servo-bench",
+      "targets": ["nucleo_f411re_five_servo_bench"]
+    },
+    {
+      "name": "nucleo-f411re-writing-i2c-bench",
+      "configurePreset": "nucleo-f411re-writing-i2c-bench",
+      "targets": ["nucleo_f411re_writing_i2c_bench"]
     },
     {
       "name": "nucleo-f411re-s2-home-bench",
@@ -95,14 +134,14 @@
       "targets": ["nucleo_f411re_s2_home_bench"]
     },
     {
-      "name": "nucleo-f411re-circle-dry-run",
-      "configurePreset": "nucleo-f411re-circle-dry-run",
-      "targets": ["nucleo_f411re_circle_dry_run"]
+      "name": "nucleo-f411re-circle-uart-replay",
+      "configurePreset": "nucleo-f411re-circle-uart-replay",
+      "targets": ["nucleo_f411re_circle_uart_replay"]
     },
     {
-      "name": "nucleo-f411re-circle-s1-motion",
-      "configurePreset": "nucleo-f411re-circle-s1-motion",
-      "targets": ["nucleo_f411re_circle_s1_motion"]
+      "name": "nucleo-f411re-circle-s1-jog",
+      "configurePreset": "nucleo-f411re-circle-s1-jog",
+      "targets": ["nucleo_f411re_circle_s1_jog"]
     }
   ]
 }

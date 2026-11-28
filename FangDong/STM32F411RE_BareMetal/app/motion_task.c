@@ -1,0 +1,105 @@
+#include "motion_task.h"
+#include "hover_plan.h"
+#include "motion_board.h"
+#include "replay.h"
+#include "stm32f411xe.h"
+
+volatile MotionReport g_motion;
+static volatile MotionStatus g_last_planning_error;
+static volatile MotionTaskState task;
+static const StrokeRecord *records;
+static const PresetData *preset;
+static uint8_t preset_id;
+static size_t record_count;
+
+/* Ray's wire_request() dispatches short commands from the I2C ISR. The
+ * foreground planner borrows the committed input until its result is published. */
+MotionTaskState motion_task_state(void)
+{
+    return task;
+}
+
+MotionStatus motion_command(MotionCommand command, uint8_t id, const StrokeRecord *input,
+                            size_t count)
+{
+    switch (command) {
+    case HANDWRITE_BEGIN:
+        if (task != TASK_IDLE || !replay_reserve()) {
+            return MOTION_BUSY;
+        }
+        records = NULL;
+        preset = NULL;
+        preset_id = 0U;
+        record_count = count;
+        g_motion = (MotionReport){.records = count};
+        task = TASK_RECEIVING;
+        return MOTION_OK;
+    case HANDWRITE_COMMIT:
+        if (task != TASK_RECEIVING || !input || count != record_count) {
+            return BAD_TASK_STATE;
+        }
+        records = input;
+        __DMB();
+        task = TASK_PLANNING;
+        return MOTION_OK;
+    case HANDWRITE_CANCEL:
+        if (task != TASK_RECEIVING) {
+            return BAD_TASK_STATE;
+        }
+        replay_cancel();
+        task = TASK_IDLE;
+        return MOTION_OK;
+    case TASK_ACK:
+        if (task != TASK_COMPLETED && task != TASK_ERROR) {
+            return BAD_TASK_STATE;
+        }
+        g_motion.status = MOTION_OK;
+        task = TASK_IDLE;
+        return MOTION_OK;
+    case SELECT_PRESET: {
+        const PresetData *selected;
+        if (!preset_get(id, &selected)) {
+            return BAD_PRESET_ID;
+        }
+        if (task != TASK_IDLE || !replay_reserve()) {
+            return MOTION_BUSY;
+        }
+        records = NULL;
+        preset = selected;
+        preset_id = id;
+        record_count = selected->total;
+        g_motion = (MotionReport){.records = selected->total};
+        __DMB();
+        task = TASK_PLANNING;
+        return MOTION_OK;
+    }
+    }
+    return BAD_INPUT;
+}
+
+void motion_task_service(void)
+{
+    if (task != TASK_PLANNING) {
+        return;
+    }
+    __DMB();
+    unsigned frames = 0U, strokes = 0U;
+    const MotionStatus status = hover_plan(records, record_count, preset, preset_id,
+                                            replay_staging(), REPLAY_FRAME_LIMIT,
+                                            &frames, &strokes);
+    const uint32_t irq_mask = __get_PRIMASK();
+    __disable_irq();
+    if (status == MOTION_OK) {
+        replay_publish(frames);
+        g_motion.frames = frames;
+        g_motion.strokes = strokes;
+    } else {
+        g_last_planning_error = status;
+        replay_cancel();
+    }
+    g_motion.status = status;
+    g_motion.done = 1U;
+    __DMB();
+    task = status == MOTION_OK ? TASK_COMPLETED : TASK_ERROR;
+    __set_PRIMASK(irq_mask);
+}

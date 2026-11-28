@@ -1,3 +1,5 @@
 {
-    "cmake.sourceDirectory": "C:/Github+/ESE5190-MotionScribe/FangDong/STM32F411RE_BareMetal"
+    "cmake.sourceDirectory": "${workspaceFolder}/STM32F411RE_BareMetal",
+    "cmake.useCMakePresets": "always",
+    "cmake.configureOnOpen": true
 }
