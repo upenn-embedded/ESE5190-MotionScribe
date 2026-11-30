@@ -46,7 +46,18 @@ Use the external servo supply and connect its ground, Nucleo ground and Pi groun
 2. `motion_task_service()` calls the planner with the reserved replay buffer. The planner finishes the full path and checks limits before publishing. `GET_STATUS` with `COMPLETED` means the path is prepared. The Pi acknowledges the result over I²C. Motor execution progresses independently.
 3. On the first B1 press, replay commands Park and waits 600 ms before using a queued path. LD2 blinks slowly during Park and waiting, stays on during writing and return, and blinks fast on a replay fault. B1 during writing replaces the remaining frames with a planned lift and return. At the end the trajectory is consumed.
 
-The planner uses shared scratch memory and runs from a single foreground caller. Publish to replay only after a successful plan. The PWM driver requires board initialization and receives pulse widths from its caller. There is no position feedback. A Park command and dwell indicate what the firmware has requested from the servos.
+The planner uses shared scratch memory and runs from a single foreground caller. Publish to replay only after a successful plan. The PWM driver requires board initialization and receives pulse widths from its caller. There is no position feedback. At power-up, place the arm in a verified startup pose with a clear route to Park. The first B1 sends the Park target directly, then waits 600 ms.
+
+### Integration edge cases
+
+| What happens | Expected behavior and where to look |
+|---|---|
+| A task arrives before the first B1 | The complete path may queue. PWM stays off until B1, then Park and the dwell precede playback. |
+| Handwriting upload stalls | A partial upload expires after 5 seconds without a valid chunk. Start a new upload. A frame with the wrong CRC or offset is rejected. |
+| Planning returns `OUTSIDE`, `FULL` or a pulse limit error | The STM32 releases the reserved replay buffer and reports `TASK_ERROR`. The Pi reads the result and sends `ACK_RESULT` before submitting another task. |
+| `PING` works but a new job returns `BUSY` | Use a fresh `GET_STATUS` request. If the previous plan is `COMPLETED` or `ERROR`, acknowledge it. If replay or the return is still active, wait for it to finish. The protocol result and replay buffer have separate lifetimes. |
+| Return planning fails after B1 | LD2 blinks fast. The output holds the last commanded frame and refuses new paths. Inspect the active trajectory, model and limits. |
+| B1 response is delayed while planning | The foreground planner runs to completion before the next B1 poll. Check the longest intended input on the board. Background I²C interrupts may still handle protocol traffic. |
 
 ## Verification
 
@@ -68,7 +79,7 @@ cmake --build build/host-tests --config Release
 ctest --test-dir build/host-tests -C Release --output-on-failure
 ~~~
 
-To isolate a failure, add a filter such as `-R v4_kinematics` or `-R replay_state_machine` to the CTest command. The replay filter runs both B1 cases.
+To isolate a failure, add a filter such as `-R v4_kinematics` or `-R replay_state_machine` to the CTest command. The replay filter runs the standard, prequeued and return-fault cases.
 
 ### Measure the PWM signals
 

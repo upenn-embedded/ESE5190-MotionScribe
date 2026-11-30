@@ -10,7 +10,7 @@
 #include "replay.h"
 
 static uint32_t now_ms;
-static bool pressed, led;
+static bool pressed, led, fail_return;
 static unsigned writes, returns;
 static uint16_t last_pulse;
 
@@ -38,6 +38,10 @@ MotionStatus hover_return_plan(const ServoFrame current, ServoFrame *frames,
                                unsigned capacity, unsigned *count)
 {
     assert(capacity >= 3U && current[0] == 1500U);
+    if (fail_return) {
+        *count = 0U;
+        return PULSE_LIMIT;
+    }
     frames[0][0] = current[0];
     frames[1][0] = 1480U;
     frames[2][0] = 1472U;
@@ -80,11 +84,36 @@ static void check_prequeued_job(void)
     puts("Passed Park and dwell before replaying a task queued before B1.");
 }
 
+static void check_return_failure(void)
+{
+    queue(100U);
+    at(0U, false);
+    at(26U, false);
+    at(40U, true);
+    at(66U, true);
+    at(680U, false);
+    assert(last_pulse == 1500U && writes == 2U);
+
+    at(706U, false);
+    fail_return = true;
+    at(710U, true);
+    const unsigned before_abort = writes;
+    at(736U, true);
+    assert(writes == before_abort && last_pulse == 1500U && !led);
+    at(800U, true);
+    assert(writes == before_abort && led && !replay_reserve());
+    puts("Passed return-planning fault, hold-last-command and retry lockout.");
+}
+
 int main(int argc, char **argv)
 {
     replay_init();
     if (argc == 2 && strcmp(argv[1], "prequeued") == 0) {
         check_prequeued_job();
+        return 0;
+    }
+    if (argc == 2 && strcmp(argv[1], "return-failure") == 0) {
+        check_return_failure();
         return 0;
     }
     at(0U, false);

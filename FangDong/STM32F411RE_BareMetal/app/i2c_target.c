@@ -8,6 +8,7 @@ enum {
     I2C_LINES = (1U << 8U) | (1U << 9U),
     I2C_CHECK_MS = 20U, I2C_STALL_MS = 250U, I2C_RETRY_MS = 1000U
 };
+// 本层只收发字节与维护总线；命令校验和分发由 Ray 的协议层负责。
 static uint8_t request[WIRE_BYTES], response[WIRE_BYTES];
 static unsigned received, sent;
 static bool receiving, transmitting;
@@ -42,7 +43,7 @@ static void receive_byte(void)
 void I2C1_EV_IRQHandler(void)
 {
     uint32_t status = I2C1->SR1;
-    // Drain a pending final byte before processing STOP or a repeated START.
+    // STOP 或重复 START 可能与最后一字节同时到达，先把字节收齐再交协议层。
     const uint32_t events = I2C_SR1_ADDR | I2C_SR1_RXNE | I2C_SR1_STOPF;
     if ((status & events) != 0U || (transmitting && (status & I2C_SR1_TXE) != 0U)) {
         bus_progress_ms = board_millis();
@@ -123,8 +124,7 @@ static void recover_stalled_i2c(void)
     if (now - last_recovery_ms < I2C_RETRY_MS) {
         return;
     }
-    // Keep the protocol reply and the arm state. Only abandon the physical
-    // transaction after a long interval without any bus progress.
+    // 只复位长时间无进展的 I²C 外设，不丢弃已提交的任务或上一次协议回复。
     const uint32_t irq_mask = __get_PRIMASK();
     __disable_irq();
     const uint32_t checked_at = board_millis();
@@ -161,8 +161,7 @@ void i2c_target_service(void)
 {
     recover_stalled_i2c();
 
-    /* The ISR and the timeout share Ray's protocol state. Never clear
-     * a live physical frame or a committed task on a capacity failure. */
+    // 超时检查与中断共用协议状态。在一次短临界区内确认收发空闲后再检查。
     const uint32_t irq_mask = __get_PRIMASK();
     __disable_irq();
     if (!receiving && !transmitting) {

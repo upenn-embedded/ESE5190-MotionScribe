@@ -12,20 +12,18 @@ typedef struct {
     bool stop;
 } HoverPoint;
 
+// Ray 在调用期间写入 IK 前的采样点。共享工作区由主循环独占。
 static HoverPoint points[PREIK_CAPACITY];
 static size_t point_count, preview_count;
 MotionStatus preik_capture_point(Tip tip, uint8_t stroke, Phase phase, bool stop)
 {
-
     if (point_count == PREIK_CAPACITY) {
         return FULL;
     }
     if (!isfinite(tip.x) || !isfinite(tip.y) || !isfinite(tip.z)) {
         return BAD_INPUT;
     }
-    points[point_count] = (HoverPoint){tip, stroke, phase, stop};
-
-    ++point_count;
+    points[point_count++] = (HoverPoint){tip, stroke, phase, stop};
     return MOTION_OK;
 }
 
@@ -88,8 +86,7 @@ static MotionStatus plan_xy(const StrokeRecord *records, size_t record_count,
     if (status != MOTION_OK) {
         return status;
     }
-    // Check capacity before publishing any points to Ray's preview buffer.
-    // Increase geometric sampling space only. The PWM interpolation is unchanged.
+    // 先试算预览容量，成功后再提交采样点。重试只增大几何采样间距，PWM 插值规则不变。
     Model sampling = reference_model;
     for (unsigned attempt = 0U; attempt < 3U; ++attempt) {
         status = plan_handwriting(&sampling, records, &segments, false);
@@ -120,7 +117,7 @@ static MotionStatus append_frames(Replay *replay, const uint16_t target[ARM_JOIN
                                   float distance, bool drawing)
 {
     const uint16_t *previous = replay->frames[replay->count - 1U];
-    /* Keep the 50 Hz servo cadence. Use smaller steps on the writing surface. */
+    // PWM 频率固定为 50 Hz。书写时限制更小的位移和脉宽增量。
     const float max_mm_per_frame = drawing ? 0.20f : 0.40f;
     const unsigned max_us_per_frame = drawing ? 1U : 2U;
     unsigned steps = (unsigned)ceilf(distance / max_mm_per_frame);
@@ -150,8 +147,7 @@ static MotionStatus append_frames(Replay *replay, const uint16_t target[ARM_JOIN
 static MotionStatus move_tip(Replay *replay, Tip target, bool drawing)
 {
     const Tip from = replay->tip;
-    // Solve long approaches and transfers in Cartesian space. Interpolating
-    // the servo angles over an entire transfer can bow away from the hover plane.
+    // 长距离空移先沿笛卡尔直线细分，再逐点做 IK，减少关节直插造成的高度偏差。
     const unsigned segments = (unsigned)ceilf(tip_distance(from, target));
     for (unsigned i = 1U; i <= segments; ++i) {
         const float t = (float)i / segments;
@@ -175,7 +171,7 @@ static MotionStatus move_tip(Replay *replay, Tip target, bool drawing)
 
 static MotionStatus settle_tip(Replay *replay)
 {
-    // Allow the servos two PWM periods to settle at the end of a vertical move.
+    // 抬笔或降笔结束后保留两帧相同目标，给舵机留出稳定时间。
     const unsigned hold_frames = 2U;
     if (hold_frames > replay->capacity - replay->count) {
         return FULL;
@@ -204,7 +200,7 @@ static MotionStatus build_replay(uint8_t preset_id, ServoFrame *frames,
         high.y = fmaxf(high.y, points[i].tip.y);
     }
     const float span_x = high.x - low.x, span_y = high.y - low.y;
-    // Preserve the aspect ratio within the bounded workspace at both Z levels.
+    // 保持输入图形宽高比。普通轨迹和宽幅预设各用自己的工作区限位。
     const bool wide_robot = preset_id == PRESET_ROBOT;
     if (wide_robot && span_x <= 0.0f) {
         return BAD_INPUT;
@@ -232,8 +228,7 @@ static MotionStatus build_replay(uint8_t preset_id, ServoFrame *frames,
             return TIP_ERROR;
         }
         const float fraction = fminf(1.0f, fmaxf(0.0f, lift));
-        // Ray's first captured knot is already on the lowering segment. Move
-        // above that stroke's XY before following its first vertical command.
+        // Ray 的第一个采样点可能已在降笔段。先空移到首笔正上方，再按轨迹降笔。
         Tip target = {center_x - scale * (points[i].tip.y - mid_y),
                       scale * (points[i].tip.x - mid_x), v4_hover_park.z + hover_lift_mm * fraction};
         if (i == 0U) {
@@ -287,6 +282,7 @@ MotionStatus hover_return_plan(const ServoFrame current, ServoFrame *frames,
     for (unsigned joint = 0U; joint < ARM_JOINTS; ++joint) {
         frames[0][joint] = current[joint];
     }
+    // 由最近下发的 PWM 估算当前笔尖。先抬到移动高度，再横移到 Park 正上方。
     replay.tip = v4_pwm_to_tip(current, &replay.calibration);
     Tip raised_park = v4_hover_park;
     raised_park.z = fmaxf(raised_park.z + hover_lift_mm, replay.tip.z);

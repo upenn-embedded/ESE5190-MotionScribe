@@ -41,7 +41,7 @@ void servo_pwm_init(void)
     configure_timer(TIM2, TIM_CCER_CC2E | TIM_CCER_CC3E);
     configure_timer(TIM3, TIM_CCER_CC1E | TIM_CCER_CC2E);
 
-    /* S5 was removed for the pen holder. D10/PB6 stays low. */
+    // 笔架替代原夹爪，S5 的 D10/PB6 始终保持低电平。
     GPIOB->BSRR = 1U << (6U + 16U);
     GPIOB->MODER = (GPIOB->MODER & ~(3U << 12U)) | (1U << 12U);
     for (unsigned i = 0; i < sizeof pwm_pins / sizeof pwm_pins[0]; ++i) {
@@ -50,7 +50,7 @@ void servo_pwm_init(void)
         const unsigned mode_shift = 2U * pin->pin;
         GPIO_TypeDef *port = pin->port;
 #ifdef MOTIONSCRIBE_DISABLE_SERVO_PWM
-        /* Keep the timer running for preview/replay timing; isolate every servo pin. */
+        // 预览也需要帧时钟，继续运行定时器，同时让舵机信号引脚保持低电平。
         port->BSRR = 1U << (pin->pin + 16U);
         const unsigned output_mode = 1U;
 #else
@@ -85,7 +85,6 @@ bool servo_pwm_take_frame_tick(void)
         return false;
     }
     TIM3->SR = ~TIM_SR_UIF;
-    /* Both timers must be early in a frame before writing their preloads.
-     * If servicing was delayed, repeat the previous target. */
+    // 两个定时器都处于帧前段时才允许写预装载寄存器。超过窗口就保持上一目标。
     return TIM2->CNT <= 4000U && TIM3->CNT <= 4000U;
 }

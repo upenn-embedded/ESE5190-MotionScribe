@@ -10,6 +10,8 @@ typedef enum {
 
 enum { WRIST_PARK_US = 1472U, PARK_SETTLE_MS = 600U, BUTTON_DEBOUNCE_MS = 25U };
 
+// 单个缓冲区依次交给任务规划、回放或中止后的回程规划。
+// reserved 表示规划方已占用；count 大于零表示完整轨迹等待或正在回放。
 static ServoFrame frames[REPLAY_FRAME_LIMIT];
 static ServoFrame park_pose;
 static volatile struct {
@@ -59,6 +61,7 @@ void replay_cancel(void)
 
 static bool button_just_pressed(uint32_t now)
 {
+    // 上电时若已按住 B1，先等稳定松开，再接受新的按下沿。
     static bool last_pressed = true, stable_pressed = true;
     static uint32_t changed_at;
 
@@ -76,6 +79,7 @@ static bool button_just_pressed(uint32_t now)
 
 static void settle_at_park(uint32_t now)
 {
+    // 发送 Park 指令并计时。系统没有关节反馈，不能从这次调用确认实际位置。
     servo_pwm_set_pose(park_pose, WRIST_PARK_US);
     parked_at = now;
     g_replay.state = REPLAY_SETTLING;
@@ -86,6 +90,7 @@ static void abort_and_return(void)
     ServoFrame current;
     const uint32_t irq_mask = __get_PRIMASK();
     __disable_irq();
+    // 先锁定回程状态，再取出最近下发的帧，避免接收中断抢占缓冲区。
     g_replay.state = REPLAY_RETURNING;
     for (unsigned joint = 0U; joint < ARM_JOINTS; ++joint) {
         current[joint] = frames[g_replay.frame][joint];
@@ -94,7 +99,7 @@ static void abort_and_return(void)
     g_replay.frame = 0U;
     __set_PRIMASK(irq_mask);
 
-    /* All return waypoints are checked before the first is played. */
+    // 先完成整条回程的校验。失败时保留最近 PWM 目标并进入故障状态。
     unsigned count;
     if (hover_return_plan(current, frames, REPLAY_FRAME_LIMIT, &count) != MOTION_OK) {
         g_replay.state = REPLAY_FAULT;
@@ -114,6 +119,7 @@ void replay_service(void)
         }
     }
 
+    // 只有 Park 等待完成且整条路径已发布，才开始写字。
     const bool tick = servo_pwm_take_frame_tick();
     if (g_replay.state == REPLAY_SETTLING && now - parked_at >= PARK_SETTLE_MS) {
         g_replay.state = REPLAY_READY;
@@ -125,7 +131,7 @@ void replay_service(void)
     if ((g_replay.state == REPLAY_WRITING || g_replay.state == REPLAY_RETURNING) && tick) {
         const unsigned next = g_replay.frame + 1U;
         if (next == g_replay.count) {
-            /* The last (Park) frame has latched. Consume the trajectory. */
+            // 定时器已启用最后一帧 Park 脉宽。释放缓冲区并重新等待稳定。
             replay_cancel();
             settle_at_park(now);
         } else {

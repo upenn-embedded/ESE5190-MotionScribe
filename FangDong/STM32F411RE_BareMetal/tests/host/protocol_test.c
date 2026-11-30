@@ -144,11 +144,29 @@ int main(void)
     expect(PING, 0, NULL, 0, MOTION_OK, reply);
     assert(!reserved && motion_task_state() == TASK_IDLE);
 
+    static const uint8_t one_record[] = {1U, 0U};
+    static const uint8_t outside[] = {0xff, 0x7f, 40, 0, 0};
+    expect(START_HANDWRITING, 0, one_record, sizeof one_record, MOTION_OK, reply);
+    expect(WRITE_CHUNK, 0, outside, sizeof outside, MOTION_OK, reply);
+    expect(COMMIT_HANDWRITING, 0, NULL, 0, MOTION_OK, reply);
+    motion_task_service();
+    expect(GET_STATUS, 0, NULL, 0, MOTION_OK, reply);
+    assert(reply[8] == TASK_ERROR && reply[9] == OUTSIDE && reply[10] == 1U);
+    assert(!reserved && !pending && publications == 1U);
+    expect(ACK_RESULT, 0, NULL, 0, MOTION_OK, reply);
+
     static const uint8_t preset[] = {7U};
     expect(SELECT_FLASH, 0, preset, sizeof preset, MOTION_OK, reply);
     motion_task_service();
     expect(GET_STATUS, 0, NULL, 0, MOTION_OK, reply);
     assert(reply[8] == TASK_COMPLETED && publications == 2U);
-    puts("Passed PING/status, CRC, sequence, retry, chunk/commit, ACK, timeout and preset.");
+    replay_cancel(); /* Playback finished, but the Pi has yet to ACK the result. */
+    expect(START_HANDWRITING, 0, declared, sizeof declared, MOTION_BUSY, reply);
+    assert(motion_task_state() == TASK_COMPLETED && !reserved && !pending);
+    expect(ACK_RESULT, 0, NULL, 0, MOTION_OK, reply);
+    expect(START_HANDWRITING, 0, declared, sizeof declared, MOTION_OK, reply);
+    expect(CANCEL, 0, NULL, 0, MOTION_OK, reply);
+    assert(motion_task_state() == TASK_IDLE && !reserved && !pending);
+    puts("Passed PING/status, CRC, sequence, retry, chunk/commit, ACK, timeout, bad path and next preset.");
     return 0;
 }

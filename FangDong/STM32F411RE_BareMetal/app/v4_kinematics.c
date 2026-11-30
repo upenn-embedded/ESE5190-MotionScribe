@@ -4,8 +4,7 @@
 static const float shoulder_height_mm = 96.0f;
 static const float upper_arm_mm = 65.0f;
 #ifdef MOTIONSCRIBE_V4_1472_GEOMETRY
-/* Nominal wrist frame at 1472 us: +X follows the forearm and wrist shaft.
- * S4 -> C lies on +X and C -> TCP lies on -Z at the reference wrist angle. */
+// 名义腕姿固定在 1472 µs。腕坐标的 +X 沿前臂，笔夹到笔尖沿 -Z。
 static const float distal_x_mm = 60.0f + 58.0f;
 static const float distal_z_mm = -73.0f;
 #else
@@ -36,7 +35,7 @@ MotionStatus v4_ik_angles(Tip tip, float angles[ARM_JOINTS])
         return UNREACHABLE;
     }
 
-    /* Keep the same elbow solution throughout the hover workspace. */
+    // 统一采用负肘角分支，避免连续轨迹中切换构型。
     const float elbow = -acosf(cosine);
     angles[0] = atan2f(tip.y, tip.x);
     angles[1] = atan2f(height, radius) -
@@ -76,6 +75,7 @@ MotionStatus v4_tip_to_pwm(Tip tip, const V4Calibration *calibration,
                            const PulseLimits *limits, uint16_t pulse[ARM_JOINTS])
 {
     float angles[ARM_JOINTS];
+    // 全部关节通过限位后才写入调用方缓冲区，避免留下半组脉宽。
     uint16_t candidate[ARM_JOINTS];
 
     MotionStatus status = v4_ik_angles(tip, angles);

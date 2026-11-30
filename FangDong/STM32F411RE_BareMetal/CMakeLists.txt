@@ -4,9 +4,10 @@ project(nucleo_f411re_baremetal LANGUAGES C ASM)
 
 option(BUILD_MOTIONSCRIBE_APP "Build the MotionScribe V4 application firmware" ON)
 option(MOTIONSCRIBE_V4_1472_PLAN_ONLY "Legacy default for the nominal V4 dry run" OFF)
+# 默认几何与正式 V4 preset 对齐，普通 CMake 配置也使用当前笔架模型。
 option(MOTIONSCRIBE_V4_1472_GEOMETRY
     "Use measured V4 link lengths with S4 fixed at 1472 us"
-    "${MOTIONSCRIBE_V4_1472_PLAN_ONLY}")
+    ON)
 set(default_servo_pwm ON)
 if(MOTIONSCRIBE_V4_1472_PLAN_ONLY)
     set(default_servo_pwm OFF)
