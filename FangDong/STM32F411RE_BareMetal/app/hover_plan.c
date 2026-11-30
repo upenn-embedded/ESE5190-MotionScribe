@@ -169,10 +169,9 @@ static MotionStatus move_tip(Replay *replay, Tip target, bool drawing)
     return MOTION_OK;
 }
 
-static MotionStatus settle_tip(Replay *replay)
+static MotionStatus hold_tip(Replay *replay, unsigned hold_frames)
 {
-    // 抬笔或降笔结束后保留两帧相同目标，给舵机留出稳定时间。
-    const unsigned hold_frames = 2U;
+    // 重复当前 PWM 目标，给舵机留出稳定时间。
     if (hold_frames > replay->capacity - replay->count) {
         return FULL;
     }
@@ -241,7 +240,7 @@ static MotionStatus build_replay(uint8_t preset_id, ServoFrame *frames,
         }
         if (status == MOTION_OK && points[i].stop &&
             (points[i].phase == LOWER || points[i].phase == LIFT)) {
-            status = settle_tip(&replay);
+            status = hold_tip(&replay, 2U);
         }
     }
     if (status == MOTION_OK) {
@@ -291,7 +290,77 @@ MotionStatus hover_return_plan(const ServoFrame current, ServoFrame *frames,
 
     status = move_tip(&replay, raised_tip, false);
     if (status == MOTION_OK) {
-        status = settle_tip(&replay);
+        status = hold_tip(&replay, 2U);
+    }
+    if (status == MOTION_OK) {
+        status = move_tip(&replay, raised_home, false);
+    }
+    if (status == MOTION_OK) {
+        status = move_tip(&replay, v4_home_tip, false);
+    }
+    if (status == MOTION_OK) {
+        *frame_count = replay.count;
+    }
+    return status;
+}
+
+MotionStatus hover_plan_cartesian_stroke(const Tip *points_mm, size_t point_count,
+                                         ServoFrame *frames, unsigned capacity,
+                                         unsigned *frame_count)
+{
+    if (!frame_count) {
+        return BAD_INPUT;
+    }
+    *frame_count = 0U;
+    if (!points_mm || point_count < 2U || !frames || capacity < 2U) {
+        return BAD_INPUT;
+    }
+
+    Replay replay = {
+        .frames = frames, .count = 1U, .capacity = capacity,
+        .tip = v4_home_tip, .limits = &v4_wide_hover_limits
+    };
+    MotionStatus status = v4_calibration_init(&replay.calibration);
+    if (status != MOTION_OK) {
+        return status;
+    }
+    for (size_t i = 0U; i < point_count; ++i) {
+        uint16_t checked[ARM_JOINTS];
+        status = v4_tip_to_pwm(points_mm[i], &replay.calibration, replay.limits, checked);
+        if (status != MOTION_OK) {
+            return status;
+        }
+    }
+    status = v4_tip_to_pwm(v4_home_tip, &replay.calibration, replay.limits, frames[0]);
+    if (status != MOTION_OK) {
+        return status;
+    }
+
+    // 沿用正式回放的限位、插补和抬笔高度，直接给出机械臂坐标系中的毫米坐标。
+    Tip raised_home = v4_home_tip;
+    raised_home.z += hover_lift_mm;
+    Tip above = points_mm[0];
+    above.z += hover_lift_mm;
+    status = move_tip(&replay, raised_home, false);
+    if (status == MOTION_OK) {
+        status = move_tip(&replay, above, false);
+    }
+    if (status == MOTION_OK) {
+        status = move_tip(&replay, points_mm[0], false);
+    }
+    for (size_t i = 1U; i < point_count && status == MOTION_OK; ++i) {
+        status = hold_tip(&replay, 15U); // 300 ms 停留，便于记录角点。
+        if (status == MOTION_OK) {
+            status = move_tip(&replay, points_mm[i], true);
+        }
+    }
+    if (status == MOTION_OK) {
+        status = hold_tip(&replay, 15U);
+    }
+    if (status == MOTION_OK) {
+        above = points_mm[point_count - 1U];
+        above.z += hover_lift_mm;
+        status = move_tip(&replay, above, false);
     }
     if (status == MOTION_OK) {
         status = move_tip(&replay, raised_home, false);

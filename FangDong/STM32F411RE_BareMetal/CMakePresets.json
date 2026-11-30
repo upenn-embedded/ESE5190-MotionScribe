@@ -26,6 +26,17 @@
       }
     },
     {
+      "name": "cartesian-square",
+      "displayName": "20 mm Cartesian square bench test",
+      "inherits": "stm32-f411",
+      "binaryDir": "${sourceDir}/build/cartesian-square",
+      "cacheVariables": {
+        "BUILD_MOTIONSCRIBE_APP": "OFF",
+        "BUILD_CARTESIAN_SQUARE_TEST": "ON",
+        "FETCHCONTENT_BASE_DIR": "${sourceDir}/build/d"
+      }
+    },
+    {
       "name": "pwm-scope",
       "displayName": "Four-channel PWM scope test",
       "inherits": "stm32-f411",
@@ -43,6 +54,13 @@
       "configurePreset": "motionscribe-v4-1472",
       "targets": [
         "motionscribe_hover"
+      ]
+    },
+    {
+      "name": "cartesian-square",
+      "configurePreset": "cartesian-square",
+      "targets": [
+        "motionscribe_cartesian_square"
       ]
     },
     {

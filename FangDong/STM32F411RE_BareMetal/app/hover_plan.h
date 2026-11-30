@@ -13,4 +13,8 @@ MotionStatus hover_return_plan(const ServoFrame current, ServoFrame *frames,
 MotionStatus hover_plan(const StrokeRecord *records, size_t record_count,
                         const PresetData *preset, uint8_t preset_id, ServoFrame *frames,
                         unsigned capacity, unsigned *frame_count, unsigned *strokes);
+// 直接从机械臂基坐标系的毫米坐标生成单笔轨迹，包含进场与回 Home。
+MotionStatus hover_plan_cartesian_stroke(const Tip *points_mm, size_t point_count,
+                                         ServoFrame *frames, unsigned capacity,
+                                         unsigned *frame_count);
 #endif

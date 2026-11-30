@@ -8,6 +8,7 @@
 |---|---|---|---|
 | 正式联调 | `motionscribe-v4-1472` | `motionscribe_hover` | `build/motionscribe-v4-1472/motionscribe_hover.elf` |
 | 示波器测 PWM | `pwm-scope` | `motionscribe_pwm_scope` | `build/pwm-scope/motionscribe_pwm_scope.elf` |
+| 20 mm 基坐标方框 | `cartesian-square` | `motionscribe_cartesian_square` | `build/cartesian-square/motionscribe_cartesian_square.elf` |
 
 在 CubeIDE 的 **STM32 C/C++ Application** 调试配置中选对应 ELF，经 ST-LINK/SWD 烧录并校验。如果停在 `main()`，按 **Resume** 继续运行。安装路径不同时，可指定 `CUBE_BUNDLE_PATH` 和 `CMSIS_PACK_ROOT`。
 
@@ -76,6 +77,21 @@ ctest --test-dir build/host-tests -C Release --output-on-failure
 | `v4_kinematics` | 已知点的计算脉宽符合预期，越界点被拒绝 |
 | `v4_trajectory` | 两笔任务正确抬笔，限速和容量检查生效，预设可以从采样帧规划回 Home |
 | `replay_state_machine` | 覆盖有无预排任务的首次 B1、重复按键、中止回位和回程故障 |
+
+### 20 mm 基坐标方框台架
+
+在 CubeIDE 选择 `cartesian-square`，构建并烧录 `build/cartesian-square/motionscribe_cartesian_square.elf`。先让笔尖悬空观察轨迹。短按 B1 后，固件回 Home、等待稳定，再自动描一圈。写到一半短按 B1 会中止并抬笔回 Home。重跑时按 RESET，再按 B1。
+
+方框使用正式 IK、PWM 插补和回放，直接输入毫米坐标。面对机械臂时，笔尖从远端左角往右，随后走向近端，再往左，最后闭合。四角各停留约 300 ms。
+
+| 角点 | X（前向，mm） | Y（观察者右向，mm） |
+|---|---:|---:|
+| 远端左 | 140 | −10 |
+| 远端右 | 140 | 10 |
+| 近端右 | 160 | 10 |
+| 近端左 | 160 | −10 |
+
+四边名义长度均为 20 mm，书写段模型高度为 112 mm，抬笔 3 mm。实际高度用尺确认。记录两轴实际边长、是否弯曲和闭合差。方框也变形时，优先查舵机或机械标定。固定方框正常而手写变形时，优先查屏幕坐标映射。规划失败时 LED 快闪，CubeIDE 的 Expressions 可查看 `square_plan_status`。
 
 ### 示波器台架
 

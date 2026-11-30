@@ -2,6 +2,7 @@
 #undef NDEBUG
 #endif
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,6 +52,58 @@ static void check_two_stroke_lifts(unsigned count)
     assert(lifts == 3U && !raised);
 }
 
+static void check_cartesian_square(const ServoFrame home)
+{
+    const Tip corners[] = {
+        {140.0f, -10.0f, 112.0f}, {140.0f, 10.0f, 112.0f},
+        {160.0f, 10.0f, 112.0f}, {160.0f, -10.0f, 112.0f},
+        {140.0f, -10.0f, 112.0f},
+    };
+    const size_t corner_count = sizeof corners / sizeof corners[0];
+    unsigned count;
+    assert(hover_plan_cartesian_stroke(corners, corner_count, writing,
+                                      REPLAY_FRAME_LIMIT, &count) == MOTION_OK);
+    assert(memcmp(writing[0], home, sizeof(ServoFrame)) == 0);
+    check_frames(writing, count, home);
+
+    V4Calibration calibration;
+    assert(v4_calibration_init(&calibration) == MOTION_OK);
+    unsigned position = 0U;
+    for (size_t i = 0U; i < corner_count; ++i) {
+        ServoFrame target;
+        assert(v4_tip_to_pwm(corners[i], &calibration, &v4_wide_hover_limits, target) == MOTION_OK);
+        const unsigned start = position;
+        while (position < count && memcmp(writing[position], target, sizeof target) != 0) {
+            if (i != 0U) {
+                const Tip point = v4_pwm_to_tip(writing[position], &calibration);
+                const Tip previous = corners[i - 1U];
+                assert(fabsf(point.z - corners[i].z) < 0.40f);
+                if (corners[i].x == previous.x) {
+                    assert(fabsf(point.x - corners[i].x) < 0.40f);
+                } else {
+                    assert(fabsf(point.y - corners[i].y) < 0.40f);
+                }
+            }
+            ++position;
+        }
+        assert(position < count && position > start);
+    }
+    printf("Cartesian square: 20 x 20 mm, %u frames, all five corner visits verified.\n", count);
+
+    for (unsigned i = 0U; i < count; ++i) {
+        unsigned return_count;
+        assert(hover_return_plan(writing[i], returning, REPLAY_FRAME_LIMIT,
+                                 &return_count) == MOTION_OK);
+        check_frames(returning, return_count, home);
+    }
+    assert(hover_plan_cartesian_stroke(corners, corner_count, writing, 3U, &count) == FULL);
+    assert(count == 0U);
+    const Tip outside[] = {{140.0f, -10.0f, 112.0f}, {300.0f, 0.0f, 112.0f}};
+    assert(hover_plan_cartesian_stroke(outside, 2U, writing,
+                                      REPLAY_FRAME_LIMIT, &count) == UNREACHABLE);
+    assert(count == 0U);
+}
+
 int main(void)
 {
     ServoFrame home;
@@ -71,6 +124,7 @@ int main(void)
     assert(memcmp(writing[0], home, sizeof home) == 0);
     check_frames(writing, handwriting_frames, home);
     check_two_stroke_lifts(handwriting_frames);
+    check_cartesian_square(home);
 
     unsigned tested = 0U, presets = 0U;
     for (unsigned id = 1U; id <= UINT8_MAX; ++id) {

@@ -17,8 +17,8 @@ option(MOTIONSCRIBE_ENABLE_SERVO_PWM
     "${default_servo_pwm}")
 
 option(BUILD_PWM_SCOPE_TEST "Build the independent four-channel PWM scope test" OFF)
-
-if(NOT BUILD_MOTIONSCRIBE_APP AND NOT BUILD_PWM_SCOPE_TEST)
+option(BUILD_CARTESIAN_SQUARE_TEST "Build the independent Cartesian square test" OFF)
+if(NOT BUILD_MOTIONSCRIBE_APP AND NOT BUILD_PWM_SCOPE_TEST AND NOT BUILD_CARTESIAN_SQUARE_TEST)
     message(FATAL_ERROR "Select a MotionScribe firmware target")
 endif()
 set(STM32_DFP_ROOT "$ENV{CMSIS_PACK_ROOT}")
@@ -112,8 +112,24 @@ if(BUILD_PWM_SCOPE_TEST)
     target_include_directories(motionscribe_pwm_scope PRIVATE app)
 endif()
 
-if(BUILD_MOTIONSCRIBE_APP)
+if(BUILD_MOTIONSCRIBE_APP OR BUILD_CARTESIAN_SQUARE_TEST)
     include(cmake/ray-core.cmake)
+endif()
+
+if(BUILD_CARTESIAN_SQUARE_TEST)
+    add_nucleo_firmware(motionscribe_cartesian_square tests/bench/cartesian_square_main.c)
+    target_sources(motionscribe_cartesian_square PRIVATE
+        app/board.c app/hover_plan.c app/replay.c app/servo_pwm.c app/v4_kinematics.c
+        "${RAY_CORE}/Src/kinematics.c"
+        "${RAY_CORE}/Src/path_planner.c"
+        "${RAY_CORE}/Src/preset_library.c")
+    target_include_directories(motionscribe_cartesian_square PRIVATE app "${RAY_CORE}/Inc")
+    target_compile_definitions(motionscribe_cartesian_square PRIVATE
+        MOTIONSCRIBE_PREIK_CAPTURE MOTIONSCRIBE_V4_1472_GEOMETRY)
+    target_link_libraries(motionscribe_cartesian_square PRIVATE m)
+endif()
+
+if(BUILD_MOTIONSCRIBE_APP)
     add_nucleo_firmware(motionscribe_hover app/main.c)
     target_sources(motionscribe_hover PRIVATE
         app/board.c
