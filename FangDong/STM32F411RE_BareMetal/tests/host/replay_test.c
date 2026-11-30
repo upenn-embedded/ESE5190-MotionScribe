@@ -1,0 +1,106 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include <assert.h>
+#include <stdio.h>
+
+#include "board.h"
+#include "hover_plan.h"
+#include "replay.h"
+
+static uint32_t now_ms;
+static bool pressed, led;
+static unsigned writes, returns;
+static uint16_t last_pulse;
+
+uint32_t board_millis(void) { return now_ms; }
+bool board_button_pressed(void) { return pressed; }
+void board_set_led(bool on) { led = on; }
+bool servo_pwm_take_frame_tick(void) { return true; }
+
+void servo_pwm_set_pose(const uint16_t pulse[ARM_JOINTS], uint16_t wrist)
+{
+    assert(wrist == 1472U);
+    last_pulse = pulse[0];
+    ++writes;
+}
+
+MotionStatus hover_park_frame(ServoFrame frame)
+{
+    for (unsigned axis = 0U; axis < ARM_JOINTS; ++axis) {
+        frame[axis] = 1472U;
+    }
+    return MOTION_OK;
+}
+
+MotionStatus hover_return_plan(const ServoFrame current, ServoFrame *frames,
+                               unsigned capacity, unsigned *count)
+{
+    assert(capacity >= 3U && current[0] == 1500U);
+    frames[0][0] = current[0];
+    frames[1][0] = 1480U;
+    frames[2][0] = 1472U;
+    *count = 3U;
+    ++returns;
+    return MOTION_OK;
+}
+
+static void at(uint32_t time, bool down)
+{
+    now_ms = time;
+    pressed = down;
+    replay_service();
+}
+
+static void queue(unsigned count)
+{
+    assert(replay_reserve());
+    assert(!replay_reserve());
+    ServoFrame *frames = replay_staging();
+    for (unsigned frame = 0U; frame < count; ++frame) {
+        frames[frame][0] = frame != 0U && frame != count - 1U ? 1500U : 1472U;
+    }
+    replay_publish(count);
+}
+
+int main(void)
+{
+    replay_init();
+    at(0U, false);
+    at(26U, false);
+    assert(writes == 0U);
+    at(40U, true);
+    at(66U, true);
+    assert(writes == 1U && last_pulse == 1472U && led);
+    at(80U, false);
+    at(106U, false);
+    at(667U, false);
+    assert(writes == 1U);
+
+    queue(3U);
+    at(680U, false);
+    assert(last_pulse == 1500U && !replay_reserve());
+    at(700U, false);
+    at(720U, false);
+    const unsigned finished = writes;
+    at(1321U, false);
+    at(1341U, false);
+    assert(writes == finished && last_pulse == 1472U);
+
+    queue(100U);
+    at(1360U, false);
+    at(1380U, true);
+    at(1406U, true);
+    assert(returns == 1U && last_pulse == 1480U && !replay_reserve());
+    at(1426U, true);
+    at(1446U, true);
+    at(1470U, false);
+    at(1496U, false);
+    at(2047U, false);
+
+    queue(3U);
+    at(2067U, false);
+    assert(last_pulse == 1500U && returns == 1U);
+    puts("Passed Park without data, automatic start, completion, abort and next job.");
+    return 0;
+}
