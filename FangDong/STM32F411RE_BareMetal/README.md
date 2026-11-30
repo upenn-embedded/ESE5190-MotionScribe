@@ -14,6 +14,7 @@ The build needs ST ARM GCC, Ninja, the STM32F4 Device Family Pack and CMSIS head
 | S2 shoulder PWM | D6 / PB10 / TIM2_CH3 |
 | S3 elbow PWM | D5 / PB4 / TIM3_CH1 |
 | S4 wrist PWM | D3 / PB3 / TIM2_CH2 |
+| Former S5 gripper | D10 / PB6, held low |
 | Raspberry Pi I²C SDA, SCL | D14 / PB9, D15 / PB8 |
 | I²C address | `0x42` (7-bit) |
 
@@ -37,7 +38,17 @@ The external servo supply powers the servos. Raspberry Pi, STM32 and servo suppl
 
 ## Verification
 
-**Host regression.** From this directory run:
+| Run in this order | Stimulus and pass result | If it fails, start here |
+|---|---|---|
+| 1. STM32 startup and PWM bench | Flash the scope image in CubeIDE. LD2 responds to B1. Check 20 ms and the known pulse on each S1–S4 output. D10 stays low | IDE/ELF and debugger Resume, board clock and B1, timer/channel mapping |
+| 2. I²C wire protocol and real bus | On a PC, run `wire_protocol`. On the Pi, use the existing **PING**, then read status with the normal client and the production image running. A valid protocol reply confirms the bidirectional data path | If host passes and Pi fails, check address `0x42`, SDA/SCL, shared ground, pull-ups, STM32 `g_i2c_report` and whether the debugger is halted |
+| 3. Kinematics and joint calibration | Run `v4_kinematics`. On the bench, match each signal to its physical joint, record the direction and angle for two or more known pulses, and compare measured TCP to the nominal points in the [arm model](ARM_MODEL.md) | For a numeric failure, check units, signs, offsets and pulse limits. For a physical-only error, check the axis convention, mounting, reference pose and actual link offsets |
+| 4. Mapping, trajectory and replay | Run `v4_trajectory` and `replay_state_machine`. Check the 9 presets, two-stroke sample, lift and return, buffer rejection, B1 Park with or without a queued job, abort and acceptance of a new job | Check the planner if frames or heights are wrong. Check replay if correct frames are queued but the button, timer or state is wrong |
+| 5. System acceptance | Check Park without data, then run one short two-stroke job in air. Check finish and Park. Repeat with B1 mid-job, then send a new task. Verify lateral orientation and measure a short line in each plane direction and a small square before drawing larger | Identify whether failure first appears in the Pi reply, planned frames, measured PWM, joint motion or physical pen trace |
+
+### Host regression
+
+From this directory:
 
 ~~~powershell
 cmake -S tests/host -B build/host-tests
@@ -45,8 +56,18 @@ cmake --build build/host-tests --config Release
 ctest --test-dir build/host-tests -C Release --output-on-failure
 ~~~
 
-The tests exercise the real V4 planner and replay code. They cover Park, invalid targets, handwriting, buffer limits, preset traces, abort returns and acceptance of the next task. The replay test supplies mock time, button and PWM callbacks. Actual I²C wiring, PWM output and paper accuracy are checked on the bench.
+Use `-R v4_kinematics`, `-R wire_protocol`, `-R v4_trajectory` or `-R replay_state_machine` with CTest to isolate a failure. The wire test exercises the production protocol parser, motion-task code and planner with an in-memory replay buffer. The replay test supplies mock time, button and PWM callbacks. In the production protocol, `COMPLETED` reports that planning finished. Observe LD2 or the arm to confirm execution, and let the Pi client acknowledge the result before sending the next job.
 
-**PWM bench.** Build preset `pwm-scope`, target `motionscribe_pwm_scope`. In CubeIDE, load `build/pwm-scope/motionscribe_pwm_scope.elf`. With the servo signal harness disconnected, hold B1 for one second and release it. Probe D9, D6, D5 and D3 against Nucleo GND. Expect a 20 ms period and test pulses of 1472, 1486, 1166 and 1472 µs in that order. Press and release B1 again to turn off the test outputs.
+### PWM scope bench
 
-**System check.** With the application loaded, first check Raspberry Pi communication, then send one short stroke. Verify pen lift, return to the same Park pose and a successful next job after abort. For position calibration, measure a short horizontal line, a vertical line and a square before increasing the drawing area.
+In CubeIDE, build preset `pwm-scope`, target `motionscribe_pwm_scope`, and load `build/pwm-scope/motionscribe_pwm_scope.elf`. Disconnect the servo signal harness for the scope checks. At startup all outputs stay low. Hold B1 for at least one second and release to enable all four outputs. Probe the Nucleo pins against board GND.
+
+| Pin | On pulse width | Period |
+|---|---:|---:|
+| D9 / S1 | 1460 µs | 20 ms |
+| D6 / S2 | 1486 µs | 20 ms |
+| D5 / S3 | 1164 µs | 20 ms |
+| D3 / S4 | 1472 µs | 20 ms |
+| D10 / former S5 | Steady low | No pulses |
+
+Short presses cycle through S1 only → S2 only → S3 only → S4 only → outputs off. A long press from any active mode turns the signals off. The distinct pulse widths identify swapped lines. D10/PB6 is also held low in production because the pen holder replaced the gripper. Reload the application image for I²C and full-system checks.

@@ -2,7 +2,6 @@
 #undef NDEBUG
 #endif
 #include <assert.h>
-#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -32,17 +31,30 @@ static void check_frames(ServoFrame *frames, unsigned count, const ServoFrame pa
     }
 }
 
-int main(void)
+static void check_two_stroke_lifts(unsigned count)
 {
     V4Calibration calibration;
-    ServoFrame park;
     assert(v4_calibration_init(&calibration) == MOTION_OK);
+    bool raised = false;
+    unsigned lifts = 0U;
+    for (unsigned frame = 0U; frame < count; ++frame) {
+        const Tip tip = v4_pwm_to_tip(writing[frame], &calibration);
+        assert(tip.z >= 111.65f && tip.z <= 115.35f);
+        if (tip.z >= 114.70f && !raised) {
+            ++lifts;
+            raised = true;
+        } else if (tip.z <= 112.30f) {
+            raised = false;
+        }
+    }
+    /* Initial approach, transfer between strokes, and final return. */
+    assert(lifts == 3U && !raised);
+}
+
+int main(void)
+{
+    ServoFrame park;
     assert(hover_park_frame(park) == MOTION_OK);
-    assert(park[0] == 1472U && park[1] == 1486U && park[2] == 1164U);
-    assert(tip_distance(v4_pwm_to_tip(park, &calibration), v4_hover_park) < 0.30f);
-    float angles[ARM_JOINTS];
-    assert(v4_ik_angles((Tip){400.0f, 0.0f, 110.0f}, angles) == UNREACHABLE);
-    assert(v4_ik_angles((Tip){NAN, 0.0f, 110.0f}, angles) == BAD_INPUT);
 
     static const StrokeRecord handwriting[] = {
         {40, 40, 0}, {65, 45, 0}, {80, 47, 0},
@@ -58,6 +70,7 @@ int main(void)
     assert(handwriting_strokes == 2U);
     assert(memcmp(writing[0], park, sizeof park) == 0);
     check_frames(writing, handwriting_frames, park);
+    check_two_stroke_lifts(handwriting_frames);
 
     unsigned tested = 0U, presets = 0U;
     for (unsigned id = 1U; id <= UINT8_MAX; ++id) {

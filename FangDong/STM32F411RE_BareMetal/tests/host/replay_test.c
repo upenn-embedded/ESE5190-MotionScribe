@@ -3,6 +3,7 @@
 #endif
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "board.h"
 #include "hover_plan.h"
@@ -63,9 +64,29 @@ static void queue(unsigned count)
     replay_publish(count);
 }
 
-int main(void)
+static void check_prequeued_job(void)
+{
+    queue(3U);
+    at(0U, false);
+    at(26U, false);
+    assert(writes == 0U);
+    at(40U, true);
+    at(66U, true);
+    assert(writes == 1U && last_pulse == 1472U);
+    at(665U, true);
+    assert(writes == 1U && last_pulse == 1472U);
+    at(666U, true);
+    assert(writes == 2U && last_pulse == 1500U);
+    puts("Passed Park and dwell before replaying a task queued before B1.");
+}
+
+int main(int argc, char **argv)
 {
     replay_init();
+    if (argc == 2 && strcmp(argv[1], "prequeued") == 0) {
+        check_prequeued_job();
+        return 0;
+    }
     at(0U, false);
     at(26U, false);
     assert(writes == 0U);

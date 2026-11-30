@@ -6,7 +6,7 @@ MotionScribe lets a touchscreen user select a preset or sketch a path. The Raspb
 |---|---|
 | Build, wire or demonstrate the arm | [Firmware setup and bench checklist](STM32F411RE_BareMetal/README.md) |
 | Read the firmware | [Application entry point](STM32F411RE_BareMetal/app/main.c) |
-| Test the four PWM outputs on the scope | [PWM bench](STM32F411RE_BareMetal/tests/bench/pwm_scope_main.c) |
-| Run the planner and replay checks on a PC | [Host tests](STM32F411RE_BareMetal/tests/host/) |
+| Isolate a PWM, I²C, model or replay failure | [Verification and fault isolation](STM32F411RE_BareMetal/README.md#verification) |
+| Check the link lengths, coordinate mapping or calibration | [Arm model and calibration](STM32F411RE_BareMetal/ARM_MODEL.md) |
 
 The application lives in `app/`. The device startup hook is in `platform/`, and tests are in `tests/`. Ray's I²C and planning sources are pinned and linked from the existing team repository. The first MVP and earlier bring-up experiments are available in Git history at `44024cc`.
