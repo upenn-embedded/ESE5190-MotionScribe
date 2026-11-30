@@ -48,8 +48,8 @@ flowchart TD
 | Example | Desired TCP (X,Y,Z) in mm | Nominal S1, S2, S3, S4 pulses in µs |
 |---|---|---|
 | Calibration reference used by the code | (150,0,110) | 1472 / 1492 / 1162 / 1472 |
-| Park command | (150,0,112) | 1472 / 1486 / 1164 / 1472 |
+| Home pose (trajectory start and finish) | (150,0,112) | 1472 / 1486 / 1164 / 1472 |
 | Positive-Y check point | (149,6,111) | 1448 / 1481 / 1154 / 1472 |
 | Negative-Y check point | (152,−6,113) | 1495 / 1501 / 1186 / 1472 |
 
-The IK regression independently checks simple geometric poses and these reference outputs. It checks the math and implementation against the **nominal model**. Physical calibration needs a direct S2 height and offset, measured S2/S3/S4 shaft directions, the actual 1472 µs wrist and mounted-pen orientation, per-axis angle/pulse pairs and usable limits, and paper height and tool clearance. Record the measured tip positions for Park and at least three non-collinear reachable commands. Save the setup, firmware revision, commanded pulses and measured XYZ together so the comparison can be repeated after a change.
+The IK regression independently checks simple geometric poses and these reference outputs. It checks the math and implementation against the **nominal model**. Physical calibration needs a direct S2 height and offset, measured S2/S3/S4 shaft directions, the actual 1472 µs wrist and mounted-pen orientation, per-axis angle/pulse pairs and usable limits, and paper height and tool clearance. Record the measured tip positions for Home and at least three non-collinear reachable commands. Save the setup, firmware revision, commanded pulses and measured XYZ together so the comparison can be repeated after a change.

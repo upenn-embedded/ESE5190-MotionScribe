@@ -7,8 +7,8 @@ This directory contains the STM32 firmware, the bench and PC tests, and the geom
 ## Try the demo
 
 1. Open the firmware project in STM32CubeIDE and build and flash `motionscribe-v4-1472`. The [firmware guide](STM32F411RE_BareMetal/README.md#build-and-wire) has the target, ELF path and pin table.
-2. Press the blue B1 button. The arm moves to Park even with an empty queue. LD2 blinks slowly while parked or waiting.
-3. Send a short two-stroke drawing from the touchscreen. The arm starts once the task is ready and the Park dwell has elapsed. It lifts the pen between strokes and returns to Park on completion. Press B1 while replaying to abort and return to Park.
+2. Press the blue B1 button. The arm is commanded to its fixed initial pose, called Home, even with an empty queue. LD2 blinks slowly while settling or waiting at Home.
+3. Send a short two-stroke drawing from the touchscreen. The arm starts once the task is ready and the Home dwell has elapsed. It lifts the pen between strokes and returns to Home on completion. Press B1 while replaying to abort and return to Home.
 
 ## Read the code
 

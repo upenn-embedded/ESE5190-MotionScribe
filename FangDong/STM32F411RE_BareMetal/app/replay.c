@@ -8,22 +8,22 @@ typedef enum {
     REPLAY_RETURNING, REPLAY_FAULT
 } ReplayState;
 
-enum { WRIST_PARK_US = 1472U, PARK_SETTLE_MS = 600U, BUTTON_DEBOUNCE_MS = 25U };
+enum { WRIST_HOME_US = 1472U, HOME_SETTLE_MS = 600U, BUTTON_DEBOUNCE_MS = 25U };
 
 // 单个缓冲区依次交给任务规划、回放或中止后的回程规划。
 // reserved 表示规划方已占用；count 大于零表示完整轨迹等待或正在回放。
 static ServoFrame frames[REPLAY_FRAME_LIMIT];
-static ServoFrame park_pose;
+static ServoFrame home_frame;
 static volatile struct {
     ReplayState state;
     unsigned count, frame;
     bool reserved;
 } g_replay;
-static uint32_t parked_at;
+static uint32_t home_commanded_at;
 
 void replay_init(void)
 {
-    if (hover_park_frame(park_pose) != MOTION_OK) {
+    if (hover_home_frame(home_frame) != MOTION_OK) {
         g_replay.state = REPLAY_FAULT;
     }
 }
@@ -77,11 +77,11 @@ static bool button_just_pressed(uint32_t now)
     return pressed;
 }
 
-static void settle_at_park(uint32_t now)
+static void command_home(uint32_t now)
 {
-    // 发送 Park 指令并计时。系统没有关节反馈，不能从这次调用确认实际位置。
-    servo_pwm_set_pose(park_pose, WRIST_PARK_US);
-    parked_at = now;
+    // 发送 Home 指令并计时。系统没有关节反馈，不能从这次调用确认实际位置。
+    servo_pwm_set_pose(home_frame, WRIST_HOME_US);
+    home_commanded_at = now;
     g_replay.state = REPLAY_SETTLING;
 }
 
@@ -112,16 +112,26 @@ void replay_service(void)
 {
     const uint32_t now = board_millis();
     if (button_just_pressed(now)) {
-        if (g_replay.state == REPLAY_UNARMED) {
-            settle_at_park(now);
-        } else if (g_replay.state == REPLAY_WRITING) {
+        switch (g_replay.state) {
+        case REPLAY_UNARMED:
+        case REPLAY_SETTLING:
+        case REPLAY_READY:
+            // 开机、回位等待或空闲时，B1 重新发初始姿态指令，保留已排队的任务。
+            command_home(now);
+            break;
+        case REPLAY_WRITING:
             abort_and_return();
+            break;
+        case REPLAY_RETURNING:
+        case REPLAY_FAULT:
+            // 回程已在执行。故障时保持上一次输出，等待排查。
+            break;
         }
     }
 
-    // 只有 Park 等待完成且整条路径已发布，才开始写字。
+    // 只有 Home 等待完成且整条路径已发布，才开始写字。
     const bool tick = servo_pwm_take_frame_tick();
-    if (g_replay.state == REPLAY_SETTLING && now - parked_at >= PARK_SETTLE_MS) {
+    if (g_replay.state == REPLAY_SETTLING && now - home_commanded_at >= HOME_SETTLE_MS) {
         g_replay.state = REPLAY_READY;
     }
     if (g_replay.state == REPLAY_READY && !g_replay.reserved && g_replay.count >= 2U) {
@@ -131,11 +141,11 @@ void replay_service(void)
     if ((g_replay.state == REPLAY_WRITING || g_replay.state == REPLAY_RETURNING) && tick) {
         const unsigned next = g_replay.frame + 1U;
         if (next == g_replay.count) {
-            // 定时器已启用最后一帧 Park 脉宽。释放缓冲区并重新等待稳定。
+            // 定时器已启用最后一帧 Home 脉宽。释放缓冲区并重新等待稳定。
             replay_cancel();
-            settle_at_park(now);
+            command_home(now);
         } else {
-            servo_pwm_set_pose(frames[next], WRIST_PARK_US);
+            servo_pwm_set_pose(frames[next], WRIST_HOME_US);
             g_replay.frame = next;
         }
     }

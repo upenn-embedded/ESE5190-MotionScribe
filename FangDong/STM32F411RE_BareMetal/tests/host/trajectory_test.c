@@ -20,10 +20,10 @@ bool wire_observe(Tip tip, uint8_t stroke, uint8_t flags)
     return true;
 }
 
-static void check_frames(ServoFrame *frames, unsigned count, const ServoFrame park)
+static void check_frames(ServoFrame *frames, unsigned count, const ServoFrame home)
 {
     assert(count >= 2U && count <= REPLAY_FRAME_LIMIT);
-    assert(memcmp(frames[count - 1U], park, sizeof(ServoFrame)) == 0);
+    assert(memcmp(frames[count - 1U], home, sizeof(ServoFrame)) == 0);
     for (unsigned frame = 1U; frame < count; ++frame) {
         for (unsigned joint = 0U; joint < ARM_JOINTS; ++joint) {
             assert(abs((int)frames[frame][joint] - frames[frame - 1U][joint]) <= 2);
@@ -53,8 +53,8 @@ static void check_two_stroke_lifts(unsigned count)
 
 int main(void)
 {
-    ServoFrame park;
-    assert(hover_park_frame(park) == MOTION_OK);
+    ServoFrame home;
+    assert(hover_home_frame(home) == MOTION_OK);
 
     static const StrokeRecord handwriting[] = {
         {40, 40, 0}, {65, 45, 0}, {80, 47, 0},
@@ -68,8 +68,8 @@ int main(void)
     assert(hover_plan(handwriting, record_count, NULL, 0U, writing, REPLAY_FRAME_LIMIT,
                       &handwriting_frames, &handwriting_strokes) == MOTION_OK);
     assert(handwriting_strokes == 2U);
-    assert(memcmp(writing[0], park, sizeof park) == 0);
-    check_frames(writing, handwriting_frames, park);
+    assert(memcmp(writing[0], home, sizeof home) == 0);
+    check_frames(writing, handwriting_frames, home);
     check_two_stroke_lifts(handwriting_frames);
 
     unsigned tested = 0U, presets = 0U;
@@ -82,14 +82,14 @@ int main(void)
         unsigned count, strokes;
         assert(hover_plan(NULL, 0U, preset, (uint8_t)id, writing,
                           REPLAY_FRAME_LIMIT, &count, &strokes) == MOTION_OK);
-        assert(memcmp(writing[0], park, sizeof park) == 0);
-        check_frames(writing, count, park);
+        assert(memcmp(writing[0], home, sizeof home) == 0);
+        check_frames(writing, count, home);
         for (unsigned frame = 0U; frame < count; ++frame) {
             unsigned return_count;
             assert(hover_return_plan(writing[frame], returning, REPLAY_FRAME_LIMIT,
                                      &return_count) == MOTION_OK);
-            assert(memcmp(returning[0], writing[frame], sizeof park) == 0);
-            check_frames(returning, return_count, park);
+            assert(memcmp(returning[0], writing[frame], sizeof home) == 0);
+            check_frames(returning, return_count, home);
             ++tested;
         }
     }

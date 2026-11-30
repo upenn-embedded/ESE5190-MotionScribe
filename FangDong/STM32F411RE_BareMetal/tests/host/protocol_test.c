@@ -41,11 +41,11 @@ ServoFrame *replay_staging(void)
 
 void replay_publish(unsigned count)
 {
-    ServoFrame park;
+    ServoFrame home;
     assert(reserved && count > 1U && count <= REPLAY_FRAME_LIMIT);
-    assert(hover_park_frame(park) == MOTION_OK);
-    assert(memcmp(staging[0], park, sizeof park) == 0);
-    assert(memcmp(staging[count - 1U], park, sizeof park) == 0);
+    assert(hover_home_frame(home) == MOTION_OK);
+    assert(memcmp(staging[0], home, sizeof home) == 0);
+    assert(memcmp(staging[count - 1U], home, sizeof home) == 0);
     reserved = false;
     pending = true;
     ++publications;

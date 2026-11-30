@@ -209,19 +209,19 @@ static MotionStatus build_replay(uint8_t preset_id, ServoFrame *frames,
         fminf(18.0f / fmaxf(span_x, 18.0f), 4.0f / fmaxf(span_y, 4.0f));
     const float center_x = wide_robot ? 144.0f : 149.0f;
     const float mid_x = (low.x + high.x) * 0.5f, mid_y = (low.y + high.y) * 0.5f;
-    Replay replay = {.frames = frames, .count = 1U, .capacity = capacity, .tip = v4_hover_park,
+    Replay replay = {.frames = frames, .count = 1U, .capacity = capacity, .tip = v4_home_tip,
                     .limits = wide_robot ? &v4_wide_hover_limits : &v4_hover_limits};
     MotionStatus status = v4_calibration_init(&replay.calibration);
     if (status != MOTION_OK) {
         return status;
     }
-    status = v4_tip_to_pwm(v4_hover_park, &replay.calibration, replay.limits, replay.frames[0]);
+    status = v4_tip_to_pwm(v4_home_tip, &replay.calibration, replay.limits, replay.frames[0]);
     if (status != MOTION_OK) {
         return status;
     }
-    Tip raised_park = v4_hover_park;
-    raised_park.z += hover_lift_mm;
-    status = move_tip(&replay, raised_park, false);
+    Tip raised_home = v4_home_tip;
+    raised_home.z += hover_lift_mm;
+    status = move_tip(&replay, raised_home, false);
     for (size_t i = 0U; i < point_count && status == MOTION_OK; ++i) {
         const float lift = (points[i].tip.z - reference_model.paper_z) / reference_model.lift_mm;
         if (lift < -0.001f || lift > 1.001f) {
@@ -230,10 +230,10 @@ static MotionStatus build_replay(uint8_t preset_id, ServoFrame *frames,
         const float fraction = fminf(1.0f, fmaxf(0.0f, lift));
         // Ray 的第一个采样点可能已在降笔段。先空移到首笔正上方，再按轨迹降笔。
         Tip target = {center_x - scale * (points[i].tip.y - mid_y),
-                      scale * (points[i].tip.x - mid_x), v4_hover_park.z + hover_lift_mm * fraction};
+                      scale * (points[i].tip.x - mid_x), v4_home_tip.z + hover_lift_mm * fraction};
         if (i == 0U) {
             Tip above_first = target;
-            above_first.z = raised_park.z;
+            above_first.z = raised_home.z;
             status = move_tip(&replay, above_first, false);
         }
         if (status == MOTION_OK) {
@@ -245,10 +245,10 @@ static MotionStatus build_replay(uint8_t preset_id, ServoFrame *frames,
         }
     }
     if (status == MOTION_OK) {
-        status = move_tip(&replay, raised_park, false);
+        status = move_tip(&replay, raised_home, false);
     }
     if (status == MOTION_OK) {
-        status = move_tip(&replay, v4_hover_park, false);
+        status = move_tip(&replay, v4_home_tip, false);
     }
     if (status == MOTION_OK) {
         *frame_count = replay.count;
@@ -256,12 +256,12 @@ static MotionStatus build_replay(uint8_t preset_id, ServoFrame *frames,
     return status;
 }
 
-MotionStatus hover_park_frame(ServoFrame frame)
+MotionStatus hover_home_frame(ServoFrame frame)
 {
     V4Calibration calibration;
     MotionStatus status = v4_calibration_init(&calibration);
     return status == MOTION_OK
-         ? v4_tip_to_pwm(v4_hover_park, &calibration, &v4_hover_limits, frame)
+         ? v4_tip_to_pwm(v4_home_tip, &calibration, &v4_hover_limits, frame)
          : status;
 }
 
@@ -282,22 +282,22 @@ MotionStatus hover_return_plan(const ServoFrame current, ServoFrame *frames,
     for (unsigned joint = 0U; joint < ARM_JOINTS; ++joint) {
         frames[0][joint] = current[joint];
     }
-    // 由最近下发的 PWM 估算当前笔尖。先抬到移动高度，再横移到 Park 正上方。
+    // 由最近下发的 PWM 估算当前笔尖。先抬到移动高度，再横移到 Home 正上方。
     replay.tip = v4_pwm_to_tip(current, &replay.calibration);
-    Tip raised_park = v4_hover_park;
-    raised_park.z = fmaxf(raised_park.z + hover_lift_mm, replay.tip.z);
+    Tip raised_home = v4_home_tip;
+    raised_home.z = fmaxf(raised_home.z + hover_lift_mm, replay.tip.z);
     Tip raised_tip = replay.tip;
-    raised_tip.z = raised_park.z;
+    raised_tip.z = raised_home.z;
 
     status = move_tip(&replay, raised_tip, false);
     if (status == MOTION_OK) {
         status = settle_tip(&replay);
     }
     if (status == MOTION_OK) {
-        status = move_tip(&replay, raised_park, false);
+        status = move_tip(&replay, raised_home, false);
     }
     if (status == MOTION_OK) {
-        status = move_tip(&replay, v4_hover_park, false);
+        status = move_tip(&replay, v4_home_tip, false);
     }
     if (status == MOTION_OK) {
         *frame_count = replay.count;

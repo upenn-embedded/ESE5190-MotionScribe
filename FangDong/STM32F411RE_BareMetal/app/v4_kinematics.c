@@ -16,7 +16,7 @@ static const uint16_t pulse_reference_us[ARM_JOINTS] = {1472U, 1492U, 1162U};
 static const int pulse_direction[ARM_JOINTS] = {-1, -1, 1};
 static const float us_per_rad = 1856.0f / 3.14159265358979323846f;
 
-const Tip v4_hover_park = {150.0f, 0.0f, 112.0f};
+const Tip v4_home_tip = {150.0f, 0.0f, 112.0f};
 const PulseLimits v4_hover_limits = {{1432, 1432, 1101}, {1512, 1552, 1202}};
 const PulseLimits v4_wide_hover_limits = {{1265, 1375, 990}, {1680, 1585, 1315}};
 

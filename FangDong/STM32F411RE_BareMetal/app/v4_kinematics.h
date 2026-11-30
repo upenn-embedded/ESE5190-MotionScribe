@@ -12,7 +12,7 @@ typedef struct {
     float reference_angles[ARM_JOINTS];
 } V4Calibration;
 
-extern const Tip v4_hover_park;
+extern const Tip v4_home_tip;
 extern const PulseLimits v4_hover_limits;
 extern const PulseLimits v4_wide_hover_limits;
 

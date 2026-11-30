@@ -26,7 +26,7 @@ void servo_pwm_set_pose(const uint16_t pulse[ARM_JOINTS], uint16_t wrist)
     ++writes;
 }
 
-MotionStatus hover_park_frame(ServoFrame frame)
+MotionStatus hover_home_frame(ServoFrame frame)
 {
     for (unsigned axis = 0U; axis < ARM_JOINTS; ++axis) {
         frame[axis] = 1472U;
@@ -81,7 +81,38 @@ static void check_prequeued_job(void)
     assert(writes == 1U && last_pulse == 1472U);
     at(666U, true);
     assert(writes == 2U && last_pulse == 1500U);
-    puts("Passed Park and dwell before replaying a task queued before B1.");
+    puts("Passed Home and dwell before replaying a task queued before B1.");
+}
+
+static void check_home_again(void)
+{
+    at(0U, false);
+    at(26U, false);
+    at(40U, true);
+    at(66U, true);
+    assert(writes == 1U && last_pulse == 1472U);
+    at(80U, false);
+    at(106U, false);
+
+    at(200U, true);
+    at(226U, true);
+    assert(writes == 2U && last_pulse == 1472U);
+    at(250U, false);
+    at(276U, false);
+    at(827U, false);
+    assert(writes == 2U);
+
+    at(850U, true);
+    at(876U, true);
+    assert(writes == 3U && last_pulse == 1472U);
+    queue(3U);
+    at(900U, false);
+    at(926U, false);
+    at(1475U, false);
+    assert(writes == 3U);
+    at(1476U, false);
+    assert(writes == 4U && last_pulse == 1500U);
+    puts("Passed repeated B1 while settling or ready, followed by automatic playback.");
 }
 
 static void check_return_failure(void)
@@ -110,6 +141,10 @@ int main(int argc, char **argv)
     replay_init();
     if (argc == 2 && strcmp(argv[1], "prequeued") == 0) {
         check_prequeued_job();
+        return 0;
+    }
+    if (argc == 2 && strcmp(argv[1], "home-again") == 0) {
+        check_home_again();
         return 0;
     }
     if (argc == 2 && strcmp(argv[1], "return-failure") == 0) {
@@ -151,6 +186,6 @@ int main(int argc, char **argv)
     queue(3U);
     at(2067U, false);
     assert(last_pulse == 1500U && returns == 1U);
-    puts("Passed Park without data, automatic start, completion, abort and next job.");
+    puts("Passed Home without data, automatic start, completion, abort and next job.");
     return 0;
 }
