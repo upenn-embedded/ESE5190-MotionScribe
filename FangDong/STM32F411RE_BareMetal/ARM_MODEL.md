@@ -18,14 +18,7 @@ Measure the links between the centers indicated below. The dimensions came from 
 
 S1 rotates the base left/right about a vertical axis. S1 and S2 are mounted on the same rigid upright structure, and S2 travels with the base. Verify the output shaft orientation and motion of S2 on the actual assembly. The firmware models S2 and S3 as shoulder and elbow pitch, respectively. S4 rotates left/right about its shaft, so its rotation changes tool orientation. The firmware fixes this joint at the reported 1472 µs reference. Its axis vector and direction as PWM changes still need to be measured for a moving-wrist model.
 
-~~~mermaid
-flowchart TD
-    S1["S1 · vertical base axis"] -->|"40 mm · fixed upright"| S2["S2 · modeled shoulder center"]
-    S2 -->|"65 mm"| S3["S3 · elbow center"]
-    S3 -->|"60 mm"| S4["S4 · wrist axis"]
-    S4 -->|"58 mm"| C["C · pen clamp"]
-    C -->|"73 mm"| TCP["TCP · pen tip"]
-~~~
+![Measured link distances and joint locations of the Adeept V4 arm](docs/arm-geometry.svg)
 
 The firmware uses the intersection of the S1 axis and the nominal table plane as the origin. +X points to the arm's front at model yaw zero, +Y points toward positive yaw, and +Z points upward. The nominal shoulder center is (0, 0, 96) mm. The software value of 96 mm predates the latest stack measurements. If the three stack values share a datum and are all vertical, they sum to 88 mm. Re-measure **table to S2 output-shaft center directly** and check for a radial offset before changing the calculation.
 
