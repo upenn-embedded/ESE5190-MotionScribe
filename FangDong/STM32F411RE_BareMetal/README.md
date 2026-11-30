@@ -1,79 +1,66 @@
-# MotionScribe V4 firmware guide
+# MotionScribe V4 固件工程手册
 
-## Build and wire
+## 1. 构建与接线
 
-Use STM32CubeIDE with the existing CMake project at this directory. The firmware build uses ST GNU Arm GCC, Ninja, the STM32F4 Device Family Pack and CMSIS headers.
+在 STM32CubeIDE 中打开本目录的 CMake 工程。构建需要 ST GNU Arm GCC、Ninja、STM32F4 Device Family Pack 和 CMSIS 头文件。
 
-| Use | CubeIDE configure preset | Build target | ELF relative to this directory |
+| 用途 | Configure preset | Build target | ELF 路径（相对本目录） |
 |---|---|---|---|
-| Run MotionScribe | `motionscribe-v4-1472` | `motionscribe_hover` | `build/motionscribe-v4-1472/motionscribe_hover.elf` |
-| Measure servo signals | `pwm-scope` | `motionscribe_pwm_scope` | `build/pwm-scope/motionscribe_pwm_scope.elf` |
+| 正式联调 | `motionscribe-v4-1472` | `motionscribe_hover` | `build/motionscribe-v4-1472/motionscribe_hover.elf` |
+| 示波器测 PWM | `pwm-scope` | `motionscribe_pwm_scope` | `build/pwm-scope/motionscribe_pwm_scope.elf` |
 
-Select the matching ELF in an STM32 C/C++ Application launch with ST-LINK/SWD and flash verification. Resume execution if the debugger stops at `main()`. `CUBE_BUNDLE_PATH` and `CMSIS_PACK_ROOT` can point to local STM32Cube installations with different paths.
+在 CubeIDE 的 **STM32 C/C++ Application** 调试配置中选对应 ELF，经 ST-LINK/SWD 烧录并校验。如果停在 `main()`，按 **Resume** 继续运行。安装路径不同时，可指定 `CUBE_BUNDLE_PATH` 和 `CMSIS_PACK_ROOT`。
 
-The application and host tests use Ray’s protocol, planner and preset sources pinned to `7760674fc3a4ceb524f68e0ce46f33820c9fb640`. The build extracts these sources from the local Git object database. Use a Git checkout. If the object is missing, run `git fetch origin ray`.
+正式固件和主机测试从本地 Git 对象中提取 Ray 的协议、规划和预设源码，固定在提交 `7760674fc3a4ceb524f68e0ce46f33820c9fb640`。缺少该提交时执行 `git fetch origin ray`。
 
-| Signal | Nucleo pin | GPIO / timer | Pi physical pin |
+| 信号 | Nucleo 引脚 | STM32 GPIO / 定时器 | Pi 物理脚 |
 |---|---|---|---|
-| S1 base | D9 | PC7 / TIM3_CH2 | |
-| S2 shoulder | D6 | PB10 / TIM2_CH3 | |
-| S3 elbow | D5 | PB4 / TIM3_CH1 | |
-| S4 wrist | D3 | PB3 / TIM2_CH2 | |
-| Former S5 gripper | D10 | PB6, output held low | |
+| S1 底座 | D9 | PC7 / TIM3_CH2 | |
+| S2 肩 | D6 | PB10 / TIM2_CH3 | |
+| S3 肘 | D5 | PB4 / TIM3_CH1 | |
+| S4 腕 | D3 | PB3 / TIM2_CH2 | |
+| 原 S5 夹爪 | D10 | PB6 / 保持低电平 | |
 | I²C1 SDA | D14 | PB9 | 3 / GPIO2 |
 | I²C1 SCL | D15 | PB8 | 5 / GPIO3 |
-| Ground | GND | Common signal reference | 6 / GND |
+| 共地 | GND | 舵机电源、Nucleo 和 Pi 共地 | 6 / GND |
 
-Use the external servo supply and connect its ground, Nucleo ground and Pi ground. I²C uses 3.3 V pull-ups and 7-bit address `0x42`. The servo frame period is 20 ms. See [arm model and calibration](ARM_MODEL.md) for the fixed wrist, Home pose and physical measurements.
+舵机使用独立电源。I²C 使用 3.3 V 上拉，7 位地址为 `0x42`，空闲时 SDA 和 SCL 都应为高电平。PWM 周期为 **20 ms**。
 
-## Module map
+## 2. B1 与联调顺序
 
-| Where to read | Public interface and responsibility |
-|---|---|
-| [app/main.c](app/main.c) | Initializes board, PWM, replay and I²C. Each loop services replay, I²C maintenance and task planning in that order. |
-| [board](app/board.h) | Initializes clocks, SysTick, B1 and LD2. Provides board time and GPIO access. |
-| [i2c_target](app/i2c_target.h) | Moves request and response bytes on I²C1. Interrupt handlers hand complete writes to Ray’s `wire_request()`. The service function handles bus recovery and protocol timeout. |
-| [motion_task](app/motion_task.c) | Accepts protocol commands through Ray’s `motion_board.h` interface. Reserves the replay buffer, prepares a complete path in the foreground and publishes it or reports the error. |
-| [hover_plan](app/hover_plan.h) | Turns hand-drawn or preset points into bounded PWM frames, including Home, pen lift and abort return. Uses Ray’s stroke planner and the V4 inverse kinematics. |
-| [v4_kinematics](app/v4_kinematics.h) | Converts between base-frame XYZ, joint angles and PWM. Initialize the calibration before converting pulses. |
-| [replay](app/replay.h) and [servo_pwm](app/servo_pwm.h) | Replay owns the frame buffer and B1 state machine. The PWM driver routes each frame to the STM32 timers. The scope bench reuses the real PWM driver. |
+用正式镜像启动 STM32，先断开舵机信号，用 Pi 发 `PING` 验证通信。接回机械臂后，先按 B1 验证空队列回 Home，再发一个两笔任务。重复执行并在写字中按 B1，确认回 Home 后可以提交下一单。
 
-`app/` contains the product code. `platform/` contains the CMSIS startup hooks, `cmake/` contains the toolchain and dependency rules, and `tests/` separates PC tests from the on-board scope image.
-
-### Follow one handwriting task
-
-1. A Pi request declares the point count. Later packets carry `x`, `y` and `stroke_id`. Committing a complete upload moves the task from receiving to planning. A preset ID enters the same planner through a different input.
-2. `motion_task_service()` calls the planner with the reserved replay buffer. The planner finishes the full path and checks limits before publishing. `GET_STATUS` with `COMPLETED` means the path is prepared. The Pi acknowledges the result over I²C. Motor execution progresses independently.
-3. On the first B1 press, replay commands Home and waits 600 ms before using a queued path. LD2 blinks slowly while settling or waiting at Home, stays on during writing and return, and blinks fast on a replay fault. B1 during writing replaces the remaining frames with a planned lift and return. At the end the trajectory is consumed.
-
-The planner uses shared scratch memory and runs from a single foreground caller. Publish to replay only after a successful plan. The PWM driver requires board initialization and receives pulse widths from its caller. There is no position feedback. At power-up, place the arm in a verified startup pose with a clear route to Home. Home is the fixed starting and ending pose for each job. B1 sends that target directly, then waits 600 ms. It also reissues Home while settling or idle. A press is accepted after 25 ms of debouncing and requires no long hold.
-
-### Integration edge cases
-
-| What happens | Expected behavior and where to look |
-|---|---|
-| A task arrives before the first B1 | The complete path may queue. PWM stays off until B1, then Home and the dwell precede playback. |
-| B1 is pressed while settling or idle | The firmware reissues the Home pose and restarts the 600 ms dwell. A queued task remains queued and starts automatically after the dwell. |
-| B1 is pressed during writing or abort return | During writing, the press cancels the job and plans a pen lift and return to Home. A press during that return lets the current return finish. |
-| Handwriting upload stalls | A partial upload expires after 5 seconds without a valid chunk. Start a new upload. A frame with the wrong CRC or offset is rejected. |
-| Planning returns `OUTSIDE`, `FULL` or a pulse limit error | The STM32 releases the reserved replay buffer and reports `TASK_ERROR`. The Pi reads the result and sends `ACK_RESULT` before submitting another task. |
-| `PING` works but a new job returns `BUSY` | Use a fresh `GET_STATUS` request. If the previous plan is `COMPLETED` or `ERROR`, acknowledge it. If replay or the return is still active, wait for it to finish. The protocol result and replay buffer have separate lifetimes. |
-| Return planning fails after B1 | LD2 blinks fast. The output holds the last commanded frame and refuses new paths. Inspect the active trajectory, model and limits. |
-| B1 response is delayed while planning | The foreground planner runs to completion before the next B1 poll. Check the longest intended input on the board. Background I²C interrupts may still handle protocol traffic. |
-
-## Verification
-
-| Test | What it verifies | Follow-up on hardware |
+| 状态 | B1 的反应 | LD2 |
 |---|---|---|
-| `v4_kinematics` | Actual FK/IK and pulse conversion checked against hand-computed geometric poses, expected PWM values and rejection cases | Measure link offsets, wrist pose, joint signs and pen-tip position |
-| `v4_trajectory` | Actual planner on the two-stroke sample and available presets. Checks pen-lift heights on the sample, frame step bounds, buffer rejection, and return to Home from every sampled preset frame | Check travel clearance and paper marks |
-| `wire_protocol` | Actual Ray parser, task dispatcher and planner through PING, CRC, sequence, duplicate chunks, commit, ACK and timeout. A test buffer stands in for replay | Load the application and use Pi PING to exercise the I²C peripheral and wiring |
-| `replay_state_machine*` | Actual replay state machine with simulated button, clock, timer ticks and known trajectories. Checks first B1 with and without pending data, finish, abort and the next job | Watch B1 and LD2 on the board and confirm actual arm motion |
-| `pwm-scope` | Independent board image exercises the same clock and PWM drivers as the application. The expected outputs are listed below | Measure timing, pins and D10 on an oscilloscope |
+| 刚开机 | 短按一次就发 Home 指令。已有任务则等待 600 ms 后自动执行 | 按键前熄灭，回位等待时慢闪 |
+| 回位等待或空闲 | 重发 Home 指令并重新计时，保留已排队的任务 | 慢闪 |
+| 正在写字 | 取消剩余笔画，规划抬笔回 Home | 常亮 |
+| 正在中止回程 | 继续当前回程 | 常亮，进入回位等待后慢闪 |
+| 回放故障 | 回程无法规划时保持最近一次 PWM 目标并拒绝新任务 | 快闪 |
 
-### Run the PC tests
+正式固件的 B1 按下判定带 **25 ms 消抖**。Home 是固定的初始和结束姿态。600 ms 是指令发出后的稳定时间，板端没有关节反馈。首次验证前确认当前位置到 Home 的路径畅通。先做悬空重放，落纸前测量纸面高度、笔尖姿态和抬笔间隙。[机械臂模型与标定](ARM_MODEL.md)
 
-From this directory with CMake 3.25+, Git and a native C compiler available, run:
+## 3. 数据流和模块入口
+
+[main.c](app/main.c) 先初始化板级资源、PWM 和回放，再启动 I²C。主循环依次处理 **B1 与回放 → I²C 维护 → 新任务规划**。
+
+| 模块 | 责任 |
+|---|---|
+| [board](app/board.h) | 时钟、SysTick、B1 和 LD2 |
+| [i2c_target](app/i2c_target.c) | 收发 I²C 字节，把请求交给 Ray 协议层校验和分发 |
+| [motion_task](app/motion_task.c) | 接收完整任务并预留缓冲区。在主循环计算，成功后发布完整轨迹，失败则释放预留 |
+| [hover_plan](app/hover_plan.h) / [v4_kinematics](app/v4_kinematics.h) | 分笔、重采样、坐标映射、抬笔、IK 与脉宽限位 |
+| [replay](app/replay.c) / [servo_pwm](app/servo_pwm.h) | 管理任务缓冲区、B1 状态与定时输出 |
+
+I²C 每帧 **64 字节**，使用 **CRC16-CCITT-FALSE**。手写先发送 `START_HANDWRITING`，再用 `WRITE_CHUNK` 上传最多 384 条 `x, y, stroke_id` 记录，最后发 `COMMIT_HANDWRITING`。预设直接发送 `SELECT_FLASH` 和预设 ID。
+
+`GET_STATUS` 的 `COMPLETED` 表示**轨迹已算好**。机械臂的执行进度看 `g_replay` 或 LD2。Pi 读完 `COMPLETED` 或 `ERROR` 后发 `ACK_RESULT`，协议状态才回到空闲。已排队或正在回放的缓冲区会继续由回放模块管理。
+
+## 4. 验证与排障
+
+### 主机回归
+
+在本目录用 CMake 3.25+、Git 和本机 C 编译器运行。
 
 ~~~powershell
 cmake -S tests/host -B build/host-tests
@@ -81,25 +68,38 @@ cmake --build build/host-tests --config Release
 ctest --test-dir build/host-tests -C Release --output-on-failure
 ~~~
 
-To isolate a failure, add a filter such as `-R v4_kinematics` or `-R replay_state_machine` to the CTest command. The replay filter runs the standard, prequeued, repeated B1 and return-fault cases.
+可加 `-R` 和下表中的名称，单独运行某组用例。
 
-### Measure the PWM signals
+| CTest 名称 | 通过条件 |
+|---|---|
+| `wire_protocol` | 正常分包可以提交，错误 CRC 或偏移被拒绝，超时和规划失败后可恢复接单 |
+| `v4_kinematics` | 已知点的计算脉宽符合预期，越界点被拒绝 |
+| `v4_trajectory` | 两笔任务正确抬笔，限速和容量检查生效，预设可以从采样帧规划回 Home |
+| `replay_state_machine` | 覆盖有无预排任务的首次 B1、重复按键、中止回位和回程故障 |
 
-Use the `pwm-scope` image with the servo signal harness disconnected. Outputs start low. Hold B1 for at least one second and release to enable all four channels. Probe the pins against Nucleo ground.
+### 示波器台架
 
-| Pin | Enabled pulse width | Period |
+烧录 `pwm-scope`，断开舵机信号线。长按 B1 至少 1 秒并松手开启四路，用示波器相对 Nucleo GND 测量。
+
+| 引脚 | 预期脉宽 | 周期 |
 |---|---:|---:|
 | D9 / S1 | 1460 µs | 20 ms |
 | D6 / S2 | 1486 µs | 20 ms |
 | D5 / S3 | 1164 µs | 20 ms |
 | D3 / S4 | 1472 µs | 20 ms |
-| D10 / former S5 | Steady low | No pulses |
+| D10 / 原 S5 | 持续低电平 | 无脉冲 |
 
-Short presses cycle through S1 only → S2 only → S3 only → S4 only → outputs off. A long press from an active mode turns the signals off. The pulse widths distinguish swapped channels. Reload the application before testing I²C or replay.
+短按轮流切换到单路 S1、S2、S3、S4，再关闭。启用时长按可直接关闭。测完切回正式镜像验证 I²C 和自动回放。
 
-### Isolate a system failure
+### 按症状定位
 
-1. Verify the board is running and the scope image responds to B1. Establish the pin mapping and waveform measurements.
-2. Load the application and use the Pi’s `PING` and status commands with servo signals disconnected. If the PC protocol test passes and PING fails on the board, inspect SDA/SCL, ground, address and `g_i2c_report` in CubeIDE.
-3. With the arm connected, check Home without data. Then send a short two-stroke task and confirm the motion and lift. Repeat with B1 mid-job and send a new task. If the task is prepared but the arm does not move, check the replay state, PWM and servo power in that order.
-4. If the arm moves but results differ from the plan, measure the actual tip at Home and at several commanded points. Use a short line in each planar direction and a small square to check axis orientation and scale. Record the measured values with the firmware revision in the [arm model and calibration notes](ARM_MODEL.md).
+| 现象 | 先查 |
+|---|---|
+| Pi 的 `PING` 超时 | 确认正式固件正在运行，再看 SDA/SCL 空闲电平、共地和地址。CubeIDE 中读 `g_i2c_report`。若板端停止响应，读 `g_board_fault` |
+| 新任务返回 `BUSY` | 读取新的 `GET_STATUS`。若上一任务为 `COMPLETED` 或 `ERROR`，先发 `ACK_RESULT`。正在回放或回程时，等它完成 |
+| 手写上传中断 | 收包状态下 5 秒无有效新分包会释放预留。重新上传完整任务 |
+| 规划返回 `FULL`、`OUTSIDE` 或限位错误 | 看 `g_motion` 和 `g_last_planning_error`。根据错误区分容量、坐标范围和脉宽限位 |
+| 轨迹已算好但机械臂不动 | 看 B1、LD2 和 `g_replay`，再核对 PWM 和舵机供电。若短按出现在前台规划期间，可能漏采 |
+| 机械臂动了但笔迹偏离 | 实测 Home 和几个可达点的笔尖坐标，再用两方向短直线和小方框校验方向及比例 |
+
+排障记录附上固件提交、命令与序列号、预设 ID 或手写点数、返回码，以及相应的板端状态。
