@@ -1,0 +1,22 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "stlinkgdbtarget",
+      "request": "launch",
+      "name": "Debug MotionScribe V4 application with ST-LINK",
+      "cwd": "${workspaceFolder}/STM32F411RE_BareMetal",
+      "deviceName": "STM32F411RET6",
+      "deviceCore": "Cortex-M4",
+      "svdPath": "${env:LOCALAPPDATA}/stm32cube/packs/STMicroelectronics/stm32f4xx_dfp/1.2.0/SVD/STM32F411.svd",
+      "serverInterface": "SWD",
+      "imagesAndSymbols": [
+        {
+          "imageFileName": "${workspaceFolder}/STM32F411RE_BareMetal/build/motionscribe-v4-1472/motionscribe_hover.elf",
+          "symbolFileName": "${workspaceFolder}/STM32F411RE_BareMetal/build/motionscribe-v4-1472/motionscribe_hover.elf"
+        }
+      ],
+      "runEntry": "main"
+    }
+  ]
+}

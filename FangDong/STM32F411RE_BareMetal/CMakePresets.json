@@ -1,0 +1,56 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "stm32-f411",
+      "generator": "Ninja",
+      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake",
+      "environment": {
+        "PATH": "$env{LOCALAPPDATA}/stm32cube/bundles/ninja/1.13.2+st.1/bin;$penv{PATH}"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      },
+      "hidden": true
+    },
+    {
+      "name": "motionscribe-v4-1472",
+      "displayName": "MotionScribe V4 application (S4 fixed at 1472 us)",
+      "inherits": "stm32-f411",
+      "binaryDir": "${sourceDir}/build/motionscribe-v4-1472",
+      "cacheVariables": {
+        "BUILD_MOTIONSCRIBE_APP": "ON",
+        "MOTIONSCRIBE_V4_1472_GEOMETRY": "ON",
+        "MOTIONSCRIBE_ENABLE_SERVO_PWM": "ON",
+        "FETCHCONTENT_BASE_DIR": "${sourceDir}/build/d"
+      }
+    },
+    {
+      "name": "pwm-scope",
+      "displayName": "Four-channel PWM scope test",
+      "inherits": "stm32-f411",
+      "binaryDir": "${sourceDir}/build/pwm-scope",
+      "cacheVariables": {
+        "BUILD_MOTIONSCRIBE_APP": "OFF",
+        "BUILD_PWM_SCOPE_TEST": "ON",
+        "FETCHCONTENT_BASE_DIR": "${sourceDir}/build/d"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "motionscribe-v4-1472",
+      "configurePreset": "motionscribe-v4-1472",
+      "targets": [
+        "motionscribe_hover"
+      ]
+    },
+    {
+      "name": "pwm-scope",
+      "configurePreset": "pwm-scope",
+      "targets": [
+        "motionscribe_pwm_scope"
+      ]
+    }
+  ]
+}

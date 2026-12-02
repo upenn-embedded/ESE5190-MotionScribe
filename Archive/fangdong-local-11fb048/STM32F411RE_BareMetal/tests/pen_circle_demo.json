@@ -1,0 +1,12 @@
+{
+  "shoulder_height_mm": 96,
+  "upper_arm_mm": 65,
+  "elbow_to_tip_mm": 100,
+  "elbow_branch": -1,
+  "paper_z_mm": 100,
+  "circle_center_mm": [149.625, 0],
+  "start_tip_mm": [150, 0, 110],
+  "start_pulses_us": [1472, 1492, 1162, 1472],
+  "signed_us_per_degree": [-10.3111111111, -10.3111111111, 10.3111111111],
+  "bench_limits_us": [[1432, 1512], [1432, 1552], [1101, 1202]]
+}

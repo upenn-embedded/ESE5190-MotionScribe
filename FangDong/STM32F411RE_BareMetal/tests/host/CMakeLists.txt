@@ -1,0 +1,42 @@
+cmake_minimum_required(VERSION 3.25)
+project(motionscribe_host_tests LANGUAGES C)
+
+include(CTest)
+include("../../cmake/ray-core.cmake")
+
+add_library(v4_model STATIC ../../app/v4_kinematics.c "${RAY_CORE}/Src/kinematics.c")
+target_include_directories(v4_model PUBLIC ../../app "${RAY_CORE}/Inc")
+target_compile_features(v4_model PUBLIC c_std_11)
+target_compile_definitions(v4_model PRIVATE MOTIONSCRIBE_V4_1472_GEOMETRY)
+if(NOT MSVC)
+    target_link_libraries(v4_model PUBLIC m)
+endif()
+
+add_library(v4_planner STATIC
+    ../../app/hover_plan.c
+    "${RAY_CORE}/Src/path_planner.c"
+    "${RAY_CORE}/Src/preset_library.c")
+target_link_libraries(v4_planner PUBLIC v4_model)
+target_compile_definitions(v4_planner PUBLIC MOTIONSCRIBE_PREIK_CAPTURE)
+
+add_executable(kinematics_test kinematics_test.c)
+target_link_libraries(kinematics_test PRIVATE v4_model)
+
+add_executable(trajectory_test trajectory_test.c)
+target_link_libraries(trajectory_test PRIVATE v4_planner)
+
+add_executable(protocol_test protocol_test.c ../../app/motion_task.c "${RAY_CORE}/Src/i2c_protocol.c")
+target_include_directories(protocol_test PRIVATE mocks)
+target_link_libraries(protocol_test PRIVATE v4_planner)
+
+add_executable(replay_test replay_test.c ../../app/replay.c)
+target_include_directories(replay_test PRIVATE mocks ../../app "${RAY_CORE}/Inc")
+target_compile_features(replay_test PRIVATE c_std_11)
+
+add_test(NAME v4_kinematics COMMAND kinematics_test)
+add_test(NAME v4_trajectory COMMAND trajectory_test)
+add_test(NAME wire_protocol COMMAND protocol_test)
+add_test(NAME replay_state_machine COMMAND replay_test)
+add_test(NAME replay_state_machine_prequeued COMMAND replay_test prequeued)
+add_test(NAME replay_state_machine_home_again COMMAND replay_test home-again)
+add_test(NAME replay_state_machine_return_failure COMMAND replay_test return-failure)
