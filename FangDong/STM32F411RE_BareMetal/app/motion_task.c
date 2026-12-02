@@ -3,6 +3,7 @@
 #include "motion_board.h"
 #include "replay.h"
 #include "stm32f411xe.h"
+#include <string.h>
 
 volatile MotionReport g_motion;
 static volatile MotionStatus g_last_planning_error;
@@ -10,8 +11,8 @@ static volatile MotionStatus g_last_planning_error;
 static volatile MotionTaskState task;
 static const StrokeRecord *records;
 static const PresetData *preset;
-static uint8_t preset_id;
 static size_t record_count;
+static unsigned staged_frames, staged_strokes, checked_frames;
 
 // I²C 中断通过 wire_request() 分发命令；主循环只在提交成功后开始规划。
 MotionTaskState motion_task_state(void)
@@ -29,7 +30,6 @@ MotionStatus motion_command(MotionCommand command, uint8_t id, const StrokeRecor
         }
         records = NULL;
         preset = NULL;
-        preset_id = 0U;
         record_count = count;
         g_motion = (MotionReport){.records = count};
         task = TASK_RECEIVING;
@@ -68,7 +68,6 @@ MotionStatus motion_command(MotionCommand command, uint8_t id, const StrokeRecor
         }
         records = NULL;
         preset = selected;
-        preset_id = id;
         record_count = selected->total;
         g_motion = (MotionReport){.records = selected->total};
         __DMB();
@@ -79,31 +78,61 @@ MotionStatus motion_command(MotionCommand command, uint8_t id, const StrokeRecor
     return BAD_INPUT;
 }
 
-void motion_task_service(void)
+static void finish_planning(MotionStatus status)
 {
-    if (task != TASK_PLANNING) {
-        return;
-    }
-    __DMB();
-    unsigned frames = 0U, strokes = 0U;
-    const MotionStatus status = hover_plan(records, record_count, preset, preset_id,
-                                            replay_staging(), REPLAY_FRAME_LIMIT,
-                                            &frames, &strokes);
     // 耗时的路径计算在临界区外完成。轨迹发布和状态更新一起提交。
     const uint32_t irq_mask = __get_PRIMASK();
     __disable_irq();
     if (status == MOTION_OK) {
-        replay_publish(frames);
-        g_motion.frames = frames;
-        g_motion.strokes = strokes;
+        replay_publish(staged_frames);
+        g_motion.frames = staged_frames;
+        g_motion.strokes = staged_strokes;
     } else {
         // 失败时丢弃部分帧并释放预留，等 Pi 确认错误后再接受新任务。
         g_last_planning_error = status;
         replay_cancel();
     }
+    staged_frames = 0U;
     g_motion.status = status;
     g_motion.done = 1U;
     __DMB();
     task = status == MOTION_OK ? TASK_COMPLETED : TASK_ERROR;
     __set_PRIMASK(irq_mask);
+}
+
+void motion_task_service(MotionPoll poll)
+{
+    if (task != TASK_PLANNING) {
+        return;
+    }
+    __DMB();
+
+    ServoFrame *frames = replay_staging();
+    if (staged_frames == 0U) {
+        const MotionStatus status = hover_plan_poll(records, record_count, preset, frames,
+                                                    REPLAY_FRAME_LIMIT, &staged_frames,
+                                                    &staged_strokes, poll);
+        if (status != MOTION_OK) {
+            finish_planning(status);
+            return;
+        }
+        checked_frames = 0U;
+    }
+
+    // 按批检查每个可能的中止起点，期间保留缓冲区所有权，让前台继续处理 B1 和 I²C。
+    for (unsigned i = 0U; i < 8U && checked_frames < staged_frames; ++i, ++checked_frames) {
+        const unsigned frame = checked_frames;
+        if (frame != 0U && memcmp(frames[frame], frames[frame - 1U], sizeof(ServoFrame)) == 0) {
+            continue;
+        }
+        const MotionStatus status = hover_return_check(frames[frame], REPLAY_FRAME_LIMIT, poll);
+        if (status != MOTION_OK) {
+            finish_planning(status);
+            return;
+        }
+    }
+
+    if (checked_frames == staged_frames) {
+        finish_planning(MOTION_OK);
+    }
 }

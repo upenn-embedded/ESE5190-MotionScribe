@@ -22,7 +22,48 @@
         "BUILD_MOTIONSCRIBE_APP": "ON",
         "MOTIONSCRIBE_V4_1472_GEOMETRY": "ON",
         "MOTIONSCRIBE_ENABLE_SERVO_PWM": "ON",
+        "MOTIONSCRIBE_EXTENDED_WORK_LIMITS": "OFF",
+        "MOTIONSCRIBE_PHASE2_MODE": "0",
         "FETCHCONTENT_BASE_DIR": "${sourceDir}/build/d"
+      }
+    },
+    {
+      "name": "motionscribe-v4-extended",
+      "displayName": "MotionScribe V4 with candidate working limits",
+      "inherits": "motionscribe-v4-1472",
+      "binaryDir": "${sourceDir}/build/motionscribe-v4-extended",
+      "cacheVariables": {
+        "MOTIONSCRIBE_EXTENDED_WORK_LIMITS": "ON"
+      }
+    },
+    {
+      "name": "motionscribe-v4-transition-review",
+      "displayName": "Fixed wrist with candidate return limits (PWM disabled)",
+      "inherits": "motionscribe-v4-extended",
+      "binaryDir": "${sourceDir}/build/motionscribe-v4-transition-review",
+      "cacheVariables": {
+        "MOTIONSCRIBE_PHASE2_MODE": "1",
+        "MOTIONSCRIBE_ENABLE_SERVO_PWM": "OFF"
+      }
+    },
+    {
+      "name": "motionscribe-v4-mechanical-fixed",
+      "displayName": "Mechanical Home and fixed wrist (PWM disabled)",
+      "inherits": "motionscribe-v4-extended",
+      "binaryDir": "${sourceDir}/build/motionscribe-v4-mechanical-fixed",
+      "cacheVariables": {
+        "MOTIONSCRIBE_PHASE2_MODE": "2",
+        "MOTIONSCRIBE_ENABLE_SERVO_PWM": "OFF"
+      }
+    },
+    {
+      "name": "motionscribe-v4-mechanical-roll",
+      "displayName": "Mechanical Home and coordinated Roll (PWM disabled)",
+      "inherits": "motionscribe-v4-extended",
+      "binaryDir": "${sourceDir}/build/motionscribe-v4-mechanical-roll",
+      "cacheVariables": {
+        "MOTIONSCRIBE_PHASE2_MODE": "3",
+        "MOTIONSCRIBE_ENABLE_SERVO_PWM": "OFF"
       }
     },
     {
@@ -46,10 +87,42 @@
       ]
     },
     {
+      "name": "motionscribe-v4-extended",
+      "configurePreset": "motionscribe-v4-extended",
+      "targets": [
+        "motionscribe_hover"
+      ]
+    },
+    {
+      "name": "motionscribe-v4-transition-review",
+      "configurePreset": "motionscribe-v4-transition-review",
+      "targets": ["motionscribe_hover"]
+    },
+    {
+      "name": "motionscribe-v4-mechanical-fixed",
+      "configurePreset": "motionscribe-v4-mechanical-fixed",
+      "targets": ["motionscribe_hover"]
+    },
+    {
+      "name": "motionscribe-v4-mechanical-roll",
+      "configurePreset": "motionscribe-v4-mechanical-roll",
+      "targets": ["motionscribe_hover"]
+    },
+    {
       "name": "pwm-scope",
       "configurePreset": "pwm-scope",
       "targets": [
         "motionscribe_pwm_scope"
+      ]
+    },
+    {
+      "name": "pwm-travel",
+      "displayName": "Independent single-axis PWM travel diagnostics",
+      "configurePreset": "pwm-scope",
+      "targets": [
+        "motionscribe_pwm_travel_s1",
+        "motionscribe_pwm_travel_s2",
+        "motionscribe_pwm_travel_s3"
       ]
     }
   ]

@@ -4,7 +4,7 @@
 #include "servo_pwm.h"
 
 enum { REPLAY_FRAME_LIMIT = 5000U };
-typedef uint16_t ServoFrame[ARM_JOINTS];
+typedef uint16_t ServoFrame[SERVO_AXES];
 
 // 初始化仅计算 Home 帧，首次有效 B1 按下后才输出 Home。
 void replay_init(void);

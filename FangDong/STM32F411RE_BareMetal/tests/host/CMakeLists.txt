@@ -2,12 +2,25 @@ cmake_minimum_required(VERSION 3.25)
 project(motionscribe_host_tests LANGUAGES C)
 
 include(CTest)
+include("../../cmake/v4-surface.cmake")
+set(MOTIONSCRIBE_PHASE2_MODE "0" CACHE STRING
+    "0: baseline, 1: transition audit, 2: mechanical Home fixed, 3: mechanical Home with Roll")
+if(NOT MOTIONSCRIBE_PHASE2_MODE MATCHES "^[0123]$")
+    message(FATAL_ERROR "MOTIONSCRIBE_PHASE2_MODE must be 0, 1, 2 or 3")
+endif()
 include("../../cmake/ray-core.cmake")
 
-add_library(v4_model STATIC ../../app/v4_kinematics.c "${RAY_CORE}/Src/kinematics.c")
+add_library(v4_model STATIC ../../app/v4_kinematics.c ../../app/v4_coordination.c "${RAY_CORE}/Src/kinematics.c")
 target_include_directories(v4_model PUBLIC ../../app "${RAY_CORE}/Inc")
 target_compile_features(v4_model PUBLIC c_std_11)
-target_compile_definitions(v4_model PRIVATE MOTIONSCRIBE_V4_1472_GEOMETRY)
+option(MOTIONSCRIBE_EXTENDED_WORK_LIMITS "Test the candidate working limits" ON)
+target_compile_definitions(v4_model
+    PRIVATE MOTIONSCRIBE_V4_1472_GEOMETRY MOTIONSCRIBE_DISABLE_SERVO_PWM
+    PUBLIC MOTIONSCRIBE_PHASE2_MODE=${MOTIONSCRIBE_PHASE2_MODE}
+        ${v4_surface_definitions})
+if(MOTIONSCRIBE_EXTENDED_WORK_LIMITS)
+    target_compile_definitions(v4_model PUBLIC MOTIONSCRIBE_EXTENDED_WORK_LIMITS)
+endif()
 if(NOT MSVC)
     target_link_libraries(v4_model PUBLIC m)
 endif()

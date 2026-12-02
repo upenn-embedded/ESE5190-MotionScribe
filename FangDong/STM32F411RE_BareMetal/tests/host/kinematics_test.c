@@ -6,7 +6,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "v4_kinematics.h"
+#include "v4_coordination.h"
+#include "v4_calibration_config.h"
 
 static void check_tip(Tip actual, Tip expected, float tolerance_mm)
 {
@@ -15,7 +16,17 @@ static void check_tip(Tip actual, Tip expected, float tolerance_mm)
 
 int main(void)
 {
-    const float half_pi = 1.57079632679f;
+    const float half_pi = V4_HALF_PI;
+    const V4Geometry geometry = v4_mechanical_calibration.geometry;
+    check_tip(v4_joint_fk(&geometry, v4_mechanical_home), (Tip){118, 0, 80}, 0.001f);
+    const float pose[SERVO_AXES] = {0.12f, 0.31f, 1.22f, -0.18f};
+    const Tip rolled_tip = v4_joint_fk(&geometry, pose);
+    float solved[SERVO_AXES];
+    assert(v4_joint_ik(&geometry, rolled_tip, pose[SERVO_WRIST], solved) == MOTION_OK);
+    for (unsigned axis = 0U; axis < SERVO_AXES; ++axis) {
+        assert(fabsf(solved[axis] - pose[axis]) < 0.0001f);
+    }
+    check_tip(v4_joint_fk(&geometry, solved), rolled_tip, 0.001f);
 
     /* Hand-computed from the individual 65, 60, 58 and 73 mm vectors. */
     check_tip(v4_fk_tip((float[]){0.0f, 0.0f, 0.0f}),
@@ -38,6 +49,18 @@ int main(void)
     };
     V4Calibration calibration;
     assert(v4_calibration_init(&calibration) == MOTION_OK);
+    float reference[SERVO_AXES], slope[SERVO_AXES];
+    uint16_t reference_us[SERVO_AXES];
+    v4_legacy_reference(&calibration, reference, reference_us, slope);
+    assert(slope[0] < 0.0f && slope[1] > 0.0f && slope[2] < 0.0f && slope[3] == 0.0f);
+    assert(fabsf(reference[1] + calibration.reference_angles[1] - half_pi) < 1e-6f);
+    assert(fabsf(reference[2] + calibration.reference_angles[2]) < 1e-6f);
+    V4Geometry old_geometry = geometry;
+    old_geometry.shoulder_height_mm = V4_LEGACY_SHOULDER_MM;
+    const uint16_t changed[] = {reference_us[0], reference_us[1] + 10U, reference_us[2] + 15U};
+    reference[1] += 10.0f / slope[1];
+    reference[2] += 15.0f / slope[2];
+    check_tip(v4_joint_fk(&old_geometry, reference), v4_pwm_to_tip(changed, &calibration), 0.001f);
     for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         float angles[ARM_JOINTS];
         uint16_t pulse[ARM_JOINTS];
@@ -54,7 +77,7 @@ int main(void)
     assert(v4_ik_angles((Tip){400.0f, 0.0f, 110.0f}, angles) == UNREACHABLE);
     assert(v4_ik_angles((Tip){0.0f, 0.0f, 110.0f}, angles) == UNREACHABLE);
     /* A geometrically reachable point can still violate the pulse envelope. */
-    const Tip outside_pulse_limit = {150.0f, 30.0f, 110.0f};
+    const Tip outside_pulse_limit = {150.0f, 45.0f, 110.0f};
     uint16_t pulse[ARM_JOINTS] = {1U, 2U, 3U};
     assert(v4_ik_angles(outside_pulse_limit, angles) == MOTION_OK);
     assert(v4_tip_to_pwm(outside_pulse_limit, &calibration, &v4_hover_limits, pulse) == PULSE_LIMIT);

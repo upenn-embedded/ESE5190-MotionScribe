@@ -11,24 +11,25 @@
 
 static uint32_t now_ms;
 static bool pressed, led, fail_return;
+static bool pwm_tick = true;
 static unsigned writes, returns;
-static uint16_t last_pulse;
+static uint16_t last_pulse, last_wrist;
 
 uint32_t board_millis(void) { return now_ms; }
 bool board_button_pressed(void) { return pressed; }
 void board_set_led(bool on) { led = on; }
-bool servo_pwm_take_frame_tick(void) { return true; }
+bool servo_pwm_take_frame_tick(void) { return pwm_tick; }
 
 void servo_pwm_set_pose(const uint16_t pulse[ARM_JOINTS], uint16_t wrist)
 {
-    assert(wrist == 1472U);
+    last_wrist = wrist;
     last_pulse = pulse[0];
     ++writes;
 }
 
 MotionStatus hover_home_frame(ServoFrame frame)
 {
-    for (unsigned axis = 0U; axis < ARM_JOINTS; ++axis) {
+    for (unsigned axis = 0U; axis < SERVO_AXES; ++axis) {
         frame[axis] = 1472U;
     }
     return MOTION_OK;
@@ -42,7 +43,10 @@ MotionStatus hover_return_plan(const ServoFrame current, ServoFrame *frames,
         *count = 0U;
         return PULSE_LIMIT;
     }
-    frames[0][0] = current[0];
+    memcpy(frames[0], current, sizeof(ServoFrame));
+    for (unsigned i = 1U; i <= 2U; ++i) {
+        memcpy(frames[i], current, sizeof(ServoFrame));
+    }
     frames[1][0] = 1480U;
     frames[2][0] = 1472U;
     *count = 3U;
@@ -63,6 +67,7 @@ static void queue(unsigned count)
     assert(!replay_reserve());
     ServoFrame *frames = replay_staging();
     for (unsigned frame = 0U; frame < count; ++frame) {
+        assert(hover_home_frame(frames[frame]) == MOTION_OK);
         frames[frame][0] = frame != 0U && frame != count - 1U ? 1500U : 1472U;
     }
     replay_publish(count);
@@ -71,16 +76,22 @@ static void queue(unsigned count)
 static void check_prequeued_job(void)
 {
     queue(3U);
+    replay_staging()[1][SERVO_WRIST] = 1500U;
     at(0U, false);
     at(26U, false);
     assert(writes == 0U);
     at(40U, true);
+    pwm_tick = false;
     at(66U, true);
+    assert(writes == 0U); /* B1 has debounced, but no frame can be staged yet. */
+    pwm_tick = true;
+    at(80U, true);
+    assert(writes == 1U && last_pulse == 1472U && last_wrist == 1472U);
+    at(100U, true); /* Next update latches the Home compare values. */
+    at(699U, true);
     assert(writes == 1U && last_pulse == 1472U);
-    at(665U, true);
-    assert(writes == 1U && last_pulse == 1472U);
-    at(666U, true);
-    assert(writes == 2U && last_pulse == 1500U);
+    at(700U, true);
+    assert(writes == 2U && last_pulse == 1500U && last_wrist == 1500U);
     puts("Passed Home and dwell before replaying a task queued before B1.");
 }
 
@@ -108,9 +119,9 @@ static void check_home_again(void)
     queue(3U);
     at(900U, false);
     at(926U, false);
-    at(1475U, false);
+    at(1499U, false);
     assert(writes == 3U);
-    at(1476U, false);
+    at(1500U, false);
     assert(writes == 4U && last_pulse == 1500U);
     puts("Passed repeated B1 while settling or ready, followed by automatic playback.");
 }
@@ -122,6 +133,7 @@ static void check_return_failure(void)
     at(26U, false);
     at(40U, true);
     at(66U, true);
+    at(80U, true);
     at(680U, false);
     assert(last_pulse == 1500U && writes == 2U);
 

@@ -2,6 +2,11 @@ cmake_minimum_required(VERSION 3.25)
 
 project(nucleo_f411re_baremetal LANGUAGES C ASM)
 
+set(MOTIONSCRIBE_PHASE2_MODE "0" CACHE STRING
+    "0: baseline, 1: transition audit, 2: mechanical Home fixed, 3: mechanical Home with Roll")
+if(NOT MOTIONSCRIBE_PHASE2_MODE MATCHES "^[0123]$")
+    message(FATAL_ERROR "MOTIONSCRIBE_PHASE2_MODE must be 0, 1, 2 or 3")
+endif()
 option(BUILD_MOTIONSCRIBE_APP "Build the MotionScribe V4 application firmware" ON)
 option(MOTIONSCRIBE_V4_1472_PLAN_ONLY "Legacy default for the nominal V4 dry run" OFF)
 # 默认几何与正式 V4 preset 对齐，普通 CMake 配置也使用当前笔架模型。
@@ -16,6 +21,8 @@ option(MOTIONSCRIBE_ENABLE_SERVO_PWM
     "Route timer PWM to the four servo output pins"
     "${default_servo_pwm}")
 
+option(MOTIONSCRIBE_EXTENDED_WORK_LIMITS
+    "Enable the candidate writing workspace after mechanical travel verification" OFF)
 option(BUILD_PWM_SCOPE_TEST "Build the independent four-channel PWM scope test" OFF)
 
 if(NOT BUILD_MOTIONSCRIBE_APP AND NOT BUILD_PWM_SCOPE_TEST)
@@ -110,6 +117,15 @@ if(BUILD_PWM_SCOPE_TEST)
     add_nucleo_firmware(motionscribe_pwm_scope tests/bench/pwm_scope_main.c)
     target_sources(motionscribe_pwm_scope PRIVATE app/board.c app/servo_pwm.c)
     target_include_directories(motionscribe_pwm_scope PRIVATE app)
+
+    foreach(joint RANGE 1 3)
+        set(target "motionscribe_pwm_travel_s${joint}")
+        add_nucleo_firmware(${target} tests/bench/pwm_travel_main.c)
+        set_target_properties(${target} PROPERTIES EXCLUDE_FROM_ALL TRUE)
+        target_sources(${target} PRIVATE app/board.c app/servo_pwm.c)
+        target_include_directories(${target} PRIVATE app)
+        target_compile_definitions(${target} PRIVATE PWM_TRAVEL_JOINT=${joint})
+    endforeach()
 endif()
 
 if(BUILD_MOTIONSCRIBE_APP)
@@ -121,10 +137,17 @@ if(BUILD_MOTIONSCRIBE_APP)
         app/motion_task.c
         app/hover_plan.c
         app/v4_kinematics.c
+        app/v4_coordination.c
         app/replay.c
         app/servo_pwm.c)
     target_include_directories(motionscribe_hover PRIVATE app)
-    target_compile_definitions(motionscribe_hover PRIVATE MOTIONSCRIBE_PREIK_CAPTURE)
+    target_compile_options(motionscribe_hover PRIVATE
+        "$<$<COMPILE_LANGUAGE:C>:-O2;-fstack-usage>")
+    target_compile_definitions(motionscribe_hover PRIVATE
+        MOTIONSCRIBE_PREIK_CAPTURE MOTIONSCRIBE_PHASE2_MODE=${MOTIONSCRIBE_PHASE2_MODE})
+    if(MOTIONSCRIBE_EXTENDED_WORK_LIMITS)
+        target_compile_definitions(motionscribe_hover PRIVATE MOTIONSCRIBE_EXTENDED_WORK_LIMITS)
+    endif()
     target_sources(motionscribe_hover PRIVATE
         "${RAY_CORE}/Src/i2c_protocol.c"
         "${RAY_CORE}/Src/path_planner.c"
@@ -135,7 +158,7 @@ if(BUILD_MOTIONSCRIBE_APP)
     if(MOTIONSCRIBE_V4_1472_GEOMETRY)
         target_compile_definitions(motionscribe_hover PRIVATE MOTIONSCRIBE_V4_1472_GEOMETRY)
     endif()
-    if(NOT MOTIONSCRIBE_ENABLE_SERVO_PWM)
+    if(NOT MOTIONSCRIBE_ENABLE_SERVO_PWM OR MOTIONSCRIBE_PHASE2_MODE EQUAL 1)
         target_compile_definitions(motionscribe_hover PRIVATE MOTIONSCRIBE_DISABLE_SERVO_PWM)
     endif()
 endif()

@@ -2,13 +2,20 @@
 #define MOTIONSCRIBE_HOVER_PLAN_H
 
 #include "motion.h"
+#include "motion_task.h"
 #include "preset_library.h"
 #include "replay.h"
 
 // 只计算轨迹。输入坐标的转换和限位在这里完成，实际 PWM 由 replay 控制。
 MotionStatus hover_home_frame(ServoFrame frame);
+// frames 为 NULL 时仅检查可达性、工作限位和所需帧数，不写回放缓冲区。
 MotionStatus hover_return_plan(const ServoFrame current, ServoFrame *frames,
                                unsigned capacity, unsigned *frame_count);
+// Poll 只维护外围状态，不得再次进入规划。检查不会写回放缓冲区。
+MotionStatus hover_return_check(const ServoFrame current, unsigned capacity, MotionPoll poll);
+MotionStatus hover_plan_poll(const StrokeRecord *records, size_t record_count,
+                             const PresetData *preset, ServoFrame *frames, unsigned capacity,
+                             unsigned *frame_count, unsigned *strokes, MotionPoll poll);
 // 主循环独占调用。用 preset 或手写 records 作为输入，成功后才能发布帧。
 MotionStatus hover_plan(const StrokeRecord *records, size_t record_count,
                         const PresetData *preset, uint8_t preset_id, ServoFrame *frames,

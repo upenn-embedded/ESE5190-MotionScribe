@@ -97,6 +97,21 @@ static void expect(uint8_t command, uint16_t offset, const uint8_t *data, uint8_
     assert(reply[7] == expected_status);
 }
 
+static unsigned planner_polls;
+static void planner_poll(void)
+{
+    assert(motion_task_state() == TASK_PLANNING && reserved && !pending);
+    ++planner_polls;
+}
+
+static void finish_preflight(void)
+{
+    for (unsigned i = 0U; i <= REPLAY_FRAME_LIMIT && motion_task_state() == TASK_PLANNING; ++i) {
+        motion_task_service(planner_poll);
+    }
+    assert(motion_task_state() != TASK_PLANNING);
+}
+
 int main(void)
 {
     uint8_t reply[WIRE_BYTES];
@@ -127,9 +142,11 @@ int main(void)
     expect(WRITE_CHUNK, 3, second, sizeof second, MOTION_OK, reply);
     expect(COMMIT_HANDWRITING, 0, NULL, 0, MOTION_OK, reply);
     assert(motion_task_state() == TASK_PLANNING && publications == 0U);
-    motion_task_service();
-    motion_task_service();
+    motion_task_service(NULL);
+    assert(motion_task_state() == TASK_PLANNING && publications == 0U);
+    finish_preflight();
     assert(publications == 1U && g_motion.frames > 0U && g_motion.strokes == 2U);
+    assert(planner_polls > g_motion.frames);
     expect(GET_STATUS, 0, NULL, 0, MOTION_OK, reply);
     assert(reply[8] == TASK_COMPLETED && reply[9] == MOTION_OK && reply[10] == 1U);
     expect(READ_ORIGINAL, 0, NULL, 0, MOTION_OK, reply);
@@ -149,15 +166,15 @@ int main(void)
     expect(START_HANDWRITING, 0, one_record, sizeof one_record, MOTION_OK, reply);
     expect(WRITE_CHUNK, 0, outside, sizeof outside, MOTION_OK, reply);
     expect(COMMIT_HANDWRITING, 0, NULL, 0, MOTION_OK, reply);
-    motion_task_service();
+    motion_task_service(NULL);
     expect(GET_STATUS, 0, NULL, 0, MOTION_OK, reply);
     assert(reply[8] == TASK_ERROR && reply[9] == OUTSIDE && reply[10] == 1U);
     assert(!reserved && !pending && publications == 1U);
     expect(ACK_RESULT, 0, NULL, 0, MOTION_OK, reply);
 
-    static const uint8_t preset[] = {7U};
+    static const uint8_t preset[] = {1U};
     expect(SELECT_FLASH, 0, preset, sizeof preset, MOTION_OK, reply);
-    motion_task_service();
+    finish_preflight();
     expect(GET_STATUS, 0, NULL, 0, MOTION_OK, reply);
     assert(reply[8] == TASK_COMPLETED && publications == 2U);
     replay_cancel(); /* Playback finished, but the Pi has yet to ACK the result. */
@@ -167,6 +184,19 @@ int main(void)
     expect(START_HANDWRITING, 0, declared, sizeof declared, MOTION_OK, reply);
     expect(CANCEL, 0, NULL, 0, MOTION_OK, reply);
     assert(motion_task_state() == TASK_IDLE && !reserved && !pending);
+
+    static const uint8_t nano[] = {PRESET_NANO};
+    expect(SELECT_FLASH, 0, nano, sizeof nano, MOTION_OK, reply);
+    finish_preflight();
+    expect(GET_STATUS, 0, NULL, 0, MOTION_OK, reply);
+#if MOTIONSCRIBE_PHASE2_MODE != 0 && defined(MOTIONSCRIBE_EXTENDED_WORK_LIMITS)
+    assert(reply[8] == TASK_COMPLETED && publications == 3U && pending);
+    replay_cancel();
+#else
+    assert(reply[8] == TASK_ERROR && reply[9] == PULSE_LIMIT && publications == 2U);
+    assert(!reserved && !pending);
+#endif
+    expect(ACK_RESULT, 0, NULL, 0, MOTION_OK, reply);
     puts("Passed PING/status, CRC, sequence, retry, chunk/commit, ACK, timeout, bad path and next preset.");
     return 0;
 }

@@ -4,11 +4,11 @@
 #include "stm32f411xe.h"
 
 typedef enum {
-    REPLAY_UNARMED, REPLAY_SETTLING, REPLAY_READY, REPLAY_WRITING,
-    REPLAY_RETURNING, REPLAY_FAULT
+    REPLAY_UNARMED, REPLAY_HOMING, REPLAY_SETTLING, REPLAY_READY,
+    REPLAY_WRITING, REPLAY_RETURNING, REPLAY_FAULT
 } ReplayState;
 
-enum { WRIST_HOME_US = 1472U, HOME_SETTLE_MS = 600U, BUTTON_DEBOUNCE_MS = 25U };
+enum { HOME_SETTLE_MS = 600U, BUTTON_DEBOUNCE_MS = 25U };
 
 // 单个缓冲区依次交给任务规划、回放或中止后的回程规划。
 // reserved 表示规划方已占用；count 大于零表示完整轨迹等待或正在回放。
@@ -19,7 +19,8 @@ static volatile struct {
     unsigned count, frame;
     bool reserved;
 } g_replay;
-static uint32_t home_commanded_at;
+static uint32_t home_latched_at;
+static bool home_frame_queued;
 
 void replay_init(void)
 {
@@ -33,8 +34,8 @@ bool replay_reserve(void)
     if (g_replay.reserved || g_replay.count != 0U) {
         return false;
     }
-    if (g_replay.state != REPLAY_UNARMED && g_replay.state != REPLAY_SETTLING &&
-        g_replay.state != REPLAY_READY) {
+    if (g_replay.state != REPLAY_UNARMED && g_replay.state != REPLAY_HOMING &&
+        g_replay.state != REPLAY_SETTLING && g_replay.state != REPLAY_READY) {
         return false;
     }
     g_replay.reserved = true;
@@ -77,11 +78,15 @@ static bool button_just_pressed(uint32_t now)
     return pressed;
 }
 
-static void command_home(uint32_t now)
+static void request_home(void)
 {
-    // 发送 Home 指令并计时。系统没有关节反馈，不能从这次调用确认实际位置。
-    servo_pwm_set_pose(home_frame, WRIST_HOME_US);
-    home_commanded_at = now;
+    home_frame_queued = false;
+    g_replay.state = REPLAY_HOMING;
+}
+
+static void settle_home(uint32_t now)
+{
+    home_latched_at = now;
     g_replay.state = REPLAY_SETTLING;
 }
 
@@ -92,7 +97,7 @@ static void abort_and_return(void)
     __disable_irq();
     // 先锁定回程状态，再取出最近下发的帧，避免接收中断抢占缓冲区。
     g_replay.state = REPLAY_RETURNING;
-    for (unsigned joint = 0U; joint < ARM_JOINTS; ++joint) {
+    for (unsigned joint = 0U; joint < SERVO_AXES; ++joint) {
         current[joint] = frames[g_replay.frame][joint];
     }
     replay_cancel();
@@ -117,7 +122,9 @@ void replay_service(void)
         case REPLAY_SETTLING:
         case REPLAY_READY:
             // 开机、回位等待或空闲时，B1 重新发初始姿态指令，保留已排队的任务。
-            command_home(now);
+            request_home();
+            break;
+        case REPLAY_HOMING:
             break;
         case REPLAY_WRITING:
             abort_and_return();
@@ -129,9 +136,19 @@ void replay_service(void)
         }
     }
 
-    // 只有 Home 等待完成且整条路径已发布，才开始写字。
     const bool tick = servo_pwm_take_frame_tick();
-    if (g_replay.state == REPLAY_SETTLING && now - home_commanded_at >= HOME_SETTLE_MS) {
+    if (g_replay.state == REPLAY_HOMING && tick) {
+        if (home_frame_queued) {
+            settle_home(now);
+        } else {
+            // 没有位置反馈。首次 Home 仍需要从已知安全姿态启用。
+            servo_pwm_set_pose(home_frame, home_frame[SERVO_WRIST]);
+            home_frame_queued = true;
+        }
+    }
+
+    // 等 Home 已锁存并稳定、整条路径已校验发布，再开始书写。
+    if (g_replay.state == REPLAY_SETTLING && now - home_latched_at >= HOME_SETTLE_MS) {
         g_replay.state = REPLAY_READY;
     }
     if (g_replay.state == REPLAY_READY && !g_replay.reserved && g_replay.count >= 2U) {
@@ -143,16 +160,16 @@ void replay_service(void)
         if (next == g_replay.count) {
             // 定时器已启用最后一帧 Home 脉宽。释放缓冲区并重新等待稳定。
             replay_cancel();
-            command_home(now);
+            settle_home(now);
         } else {
-            servo_pwm_set_pose(frames[next], WRIST_HOME_US);
+            servo_pwm_set_pose(frames[next], frames[next][SERVO_WRIST]);
             g_replay.frame = next;
         }
     }
 
     const ReplayState state = g_replay.state;
     board_set_led(state == REPLAY_WRITING || state == REPLAY_RETURNING ||
-                  ((state == REPLAY_READY || state == REPLAY_SETTLING) &&
+                  ((state == REPLAY_HOMING || state == REPLAY_READY || state == REPLAY_SETTLING) &&
                    (now / 400U) % 2U == 0U) ||
                   (state == REPLAY_FAULT && (now / 100U) % 2U == 0U));
 }

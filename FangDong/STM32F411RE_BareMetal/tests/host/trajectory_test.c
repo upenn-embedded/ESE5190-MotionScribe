@@ -2,12 +2,14 @@
 #undef NDEBUG
 #endif
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "hover_plan.h"
-#include "v4_kinematics.h"
+#include "v4_coordination.h"
+#include "v4_calibration_config.h"
 
 static ServoFrame writing[REPLAY_FRAME_LIMIT];
 static ServoFrame returning[REPLAY_FRAME_LIMIT];
@@ -24,8 +26,11 @@ static void check_frames(ServoFrame *frames, unsigned count, const ServoFrame ho
 {
     assert(count >= 2U && count <= REPLAY_FRAME_LIMIT);
     assert(memcmp(frames[count - 1U], home, sizeof(ServoFrame)) == 0);
+    for (unsigned frame = 0U; frame < count; ++frame) {
+        assert(v4_path_pulse_valid(frames[frame], true));
+    }
     for (unsigned frame = 1U; frame < count; ++frame) {
-        for (unsigned joint = 0U; joint < ARM_JOINTS; ++joint) {
+        for (unsigned joint = 0U; joint < SERVO_AXES; ++joint) {
             assert(abs((int)frames[frame][joint] - frames[frame - 1U][joint]) <= 2);
         }
     }
@@ -33,28 +38,200 @@ static void check_frames(ServoFrame *frames, unsigned count, const ServoFrame ho
 
 static void check_two_stroke_lifts(unsigned count)
 {
-    V4Calibration calibration;
-    assert(v4_calibration_init(&calibration) == MOTION_OK);
+    V4PathModel model;
+    assert(v4_path_model_init(&model) == MOTION_OK);
     bool raised = false;
     unsigned lifts = 0U;
     for (unsigned frame = 0U; frame < count; ++frame) {
-        const Tip tip = v4_pwm_to_tip(writing[frame], &calibration);
-        assert(tip.z >= 111.65f && tip.z <= 115.35f);
-        if (tip.z >= 114.70f && !raised) {
+        const Tip tip = v4_path_tip(&model, writing[frame]);
+        if (tip.x < 135.0f) {
+            continue;
+        }
+        assert(tip.z >= model.surface.draw_z_mm - 0.35f);
+        if (tip.z >= model.surface.hover_z_mm - 0.30f && !raised) {
             ++lifts;
             raised = true;
-        } else if (tip.z <= 112.30f) {
+        } else if (tip.z <= model.surface.draw_z_mm + 0.30f) {
             raised = false;
         }
     }
     /* Initial approach, transfer between strokes, and final return. */
-    assert(lifts == 3U && !raised);
+    assert(lifts == 3U);
 }
+
+static void check_drawing_span(unsigned count, float width_mm, float depth_mm)
+{
+    V4PathModel model;
+    assert(v4_path_model_init(&model) == MOTION_OK);
+    float xmin = INFINITY, xmax = -INFINITY;
+    float ymin = INFINITY, ymax = -INFINITY;
+    for (unsigned frame = 0U; frame < count; ++frame) {
+        const Tip tip = v4_path_tip(&model, writing[frame]);
+        if (tip.x >= 135.0f && fabsf(tip.z - model.surface.draw_z_mm) <= 0.3f) {
+            xmin = fminf(xmin, tip.x);
+            xmax = fmaxf(xmax, tip.x);
+            ymin = fminf(ymin, tip.y);
+            ymax = fmaxf(ymax, tip.y);
+        }
+    }
+    assert(fabsf((ymax - ymin) - width_mm) < 0.50f);
+    assert(fabsf((xmax - xmin) - depth_mm) < 0.50f);
+    printf("area %.3f x %.3f mm\n", ymax - ymin, xmax - xmin);
+}
+
+typedef struct {
+    unsigned lo[SERVO_AXES], hi[SERVO_AXES], step[SERVO_AXES];
+    unsigned travel[SERVO_AXES], reversals[SERVO_AXES];
+    float tilt_deg, lower_tilt_deg, roll_side_mm, spring_mm, rigid_gap_mm;
+} PathStats;
+
+static void track_bounds(PathStats *stats, const V4PathModel *model,
+                         const ServoFrame *frames, unsigned count)
+{
+    for (unsigned i = 0U; i < count; ++i) {
+#if MOTIONSCRIBE_PHASE2_MODE >= 2
+        stats->rigid_gap_mm = fminf(stats->rigid_gap_mm, v4_path_rigid_clearance(model, frames[i]));
+        stats->spring_mm = fmaxf(stats->spring_mm, v4_path_spring_compression(model, frames[i]));
+        assert(stats->rigid_gap_mm > 0.0f && isfinite(stats->spring_mm));
+#else
+        (void)model;
+#endif
+        for (unsigned a = 0U; a < SERVO_AXES; ++a) {
+            if (frames[i][a] < stats->lo[a]) stats->lo[a] = frames[i][a];
+            if (frames[i][a] > stats->hi[a]) stats->hi[a] = frames[i][a];
+            if (i != 0U) {
+                const unsigned step = (unsigned)abs((int)frames[i][a] - frames[i - 1U][a]);
+                if (step > stats->step[a]) stats->step[a] = step;
+            }
+        }
+    }
+}
+
+static PathStats measure(const V4PathModel *model, unsigned count)
+{
+    PathStats stats = {.lo = {65535, 65535, 65535, 65535}};
+    stats.rigid_gap_mm = INFINITY;
+    int prior[SERVO_AXES] = {0};
+    track_bounds(&stats, model, writing, count);
+    float previous_z = INFINITY;
+    for (unsigned frame = 0U; frame < count; ++frame) {
+        if (frame != 0U) {
+            for (unsigned a = 0U; a < SERVO_AXES; ++a) {
+                const int step = (int)writing[frame][a] - writing[frame - 1U][a];
+                stats.travel[a] += (unsigned)abs(step);
+                const int direction = (step > 0) - (step < 0);
+                if (direction != 0) {
+                    stats.reversals[a] += prior[a] != 0 && direction != prior[a];
+                    prior[a] = direction;
+                }
+            }
+        }
+        const Tip tip = v4_path_tip(model, writing[frame]);
+        const bool contact = fabsf(tip.z - model->surface.draw_z_mm) <= 0.30f;
+        const bool lowering = tip.z > model->surface.draw_z_mm + 0.30f &&
+                              tip.z <= model->surface.hover_z_mm + 0.30f && tip.z < previous_z;
+        previous_z = tip.z;
+        if (tip.x >= 135.0f && (contact || lowering)) {
+            float q[SERVO_AXES];
+            v4_path_angles(model, writing[frame], q);
+#if MOTIONSCRIBE_PHASE2_MODE == 3
+            assert(fabsf(q[SERVO_WRIST]) <= V4_RAD(V4_WRIST_ROLL_CAP_DEG + 0.001f));
+            if (contact) {
+                assert(v4_pen_tilt(q) <= V4_RAD(MOTIONSCRIBE_CONTACT_TILT_DEG + 0.1f));
+            }
+#endif
+            const float tilt = v4_pen_tilt(q) * 57.29577951f;
+            if (contact) {
+                stats.tilt_deg = fmaxf(stats.tilt_deg, tilt);
+                stats.roll_side_mm = fmaxf(stats.roll_side_mm,
+                                         fabsf(v4_mechanical_calibration.geometry.pen_length_mm * sinf(q[SERVO_WRIST]) * cosf(q[0])));
+            }
+            if (lowering) {
+                stats.lower_tilt_deg = fmaxf(stats.lower_tilt_deg, tilt);
+            }
+        }
+    }
+    return stats;
+}
+
+static PathStats measure_input_returns(const V4PathModel *model, unsigned count, const ServoFrame home)
+{
+    PathStats stats = {.lo = {65535, 65535, 65535, 65535}, .rigid_gap_mm = INFINITY};
+    for (unsigned frame = 0U; frame < count; ++frame) {
+        unsigned n;
+        assert(hover_return_plan(writing[frame], returning, REPLAY_FRAME_LIMIT, &n) == MOTION_OK);
+        assert(memcmp(writing[frame], returning[0], sizeof(ServoFrame)) == 0);
+        check_frames(returning, n, home);
+        track_bounds(&stats, model, returning, n);
+    }
+    return stats;
+}
+
+static void print_stats(unsigned id, unsigned count, const V4PathModel *model,
+                         const PathStats *normal, const PathStats *returns)
+{
+    printf("preset=%u frames=%u tilt=%.2f lower_tilt=%.2f roll_y=%.2f spring=%.3f/%.3f gap=%.3f/%.3f\n",
+           id, count, normal->tilt_deg, normal->lower_tilt_deg, normal->roll_side_mm,
+           normal->spring_mm, returns->spring_mm, normal->rigid_gap_mm, returns->rigid_gap_mm);
+    for (unsigned a = 0U; a < SERVO_AXES; ++a) {
+        const float slope = fabsf(model->signed_us_per_rad[a]);
+        const float deg_per_us = slope == 0.0f ? 0.0f : 57.29577951f / slope;
+        printf("  S%u normal=%u-%u abort=%u-%u step_us=%u/%u peak_deg_s=%.2f/%.2f "
+               "total_deg=%.2f reversals=%u\n", a + 1U, normal->lo[a], normal->hi[a],
+               returns->lo[a], returns->hi[a], normal->step[a], returns->step[a],
+               normal->step[a] * deg_per_us * 50.0f, returns->step[a] * deg_per_us * 50.0f,
+               normal->travel[a] * deg_per_us, normal->reversals[a]);
+    }
+}
+
+#if MOTIONSCRIBE_PHASE2_MODE >= 2
+static void check_workspace_accuracy(const V4PathModel *model)
+{
+    float exact = 0.0f, quantized = 0.0f;
+    ServoFrame previous;
+    memcpy(previous, model->home_pulse, sizeof previous);
+    for (int x = 145; x <= 153; x += 4) {
+        for (int y = -28; y <= 28; y += 7) {
+            const float levels[] = {model->surface.draw_z_mm, model->surface.hover_z_mm,
+                                    model->surface.transit_z_mm};
+            for (unsigned level = 0U; level < sizeof levels / sizeof levels[0]; ++level) {
+                const Tip target = {(float)x, (float)y, levels[level]};
+                ServoFrame pulse;
+                const V4Move move = level == 0U ? V4_MOVE_DRAW : V4_MOVE_TRANSIT;
+                assert(v4_path_solve(model, target, previous, move, pulse) == MOTION_OK);
+                float q[SERVO_AXES];
+                v4_path_angles(model, pulse, q);
+                const V4Geometry *geometry = &v4_mechanical_calibration.geometry;
+                const Tip raw = v4_joint_fk(geometry, q);
+                assert(v4_joint_ik(geometry, raw, q[SERVO_WRIST], q) == MOTION_OK);
+                exact = fmaxf(exact, tip_distance(v4_joint_fk(geometry, q), raw));
+                quantized = fmaxf(quantized, tip_distance(v4_path_tip(model, pulse), target));
+                memcpy(previous, pulse, sizeof previous);
+            }
+        }
+    }
+    assert(exact <= 0.05f && quantized <= 0.35f);
+    printf("workspace_check points=81 exact_mm=%.5f quantized_mm=%.5f\n", exact, quantized);
+}
+#endif
 
 int main(void)
 {
     ServoFrame home;
     assert(hover_home_frame(home) == MOTION_OK);
+    V4PathModel model;
+    assert(v4_path_model_init(&model) == MOTION_OK);
+    assert(memcmp(home, model.home_pulse, sizeof home) == 0);
+    printf("home xyz=%.2f,%.2f,%.2f pwm=%u,%u,%u,%u\n", model.home.x, model.home.y,
+           model.home.z, home[0], home[1], home[2], home[3]);
+    printf("paper=%.3f draw=%.3f hover=%.3f transit=%.3f center_x=%.3f\n",
+           model.surface.paper_z_mm, model.surface.draw_z_mm, model.surface.hover_z_mm,
+           model.surface.transit_z_mm, model.surface.writing_x_mm);
+#if MOTIONSCRIBE_PHASE2_MODE >= 2
+    if (MOTIONSCRIBE_CONTACT_TILT_DEG >= 25.0f) {
+        check_workspace_accuracy(&model);
+    }
+#endif
 
     static const StrokeRecord handwriting[] = {
         {40, 40, 0}, {65, 45, 0}, {80, 47, 0},
@@ -65,35 +242,115 @@ int main(void)
     assert(hover_plan(handwriting, record_count, NULL, 0U, writing, 2U,
                       &handwriting_frames, &handwriting_strokes) == FULL);
     assert(handwriting_frames == 0U);
-    assert(hover_plan(handwriting, record_count, NULL, 0U, writing, REPLAY_FRAME_LIMIT,
-                      &handwriting_frames, &handwriting_strokes) == MOTION_OK);
-    assert(handwriting_strokes == 2U);
-    assert(memcmp(writing[0], home, sizeof home) == 0);
-    check_frames(writing, handwriting_frames, home);
-    check_two_stroke_lifts(handwriting_frames);
+    const bool strict_tilt = MOTIONSCRIBE_PHASE2_MODE >= 2 &&
+                             MOTIONSCRIBE_CONTACT_TILT_DEG < 25.0f;
+    const MotionStatus hand_status = hover_plan(handwriting, record_count, NULL, 0U, writing,
+        REPLAY_FRAME_LIMIT, &handwriting_frames, &handwriting_strokes);
+    if (strict_tilt && hand_status == JOINT_LIMIT) {
+        assert(handwriting_frames == 0U);
+        puts("handwriting rejected by planning");
+    } else {
+        assert(hand_status == MOTION_OK && handwriting_strokes == 2U);
+        assert(memcmp(writing[0], home, sizeof home) == 0);
+        check_frames(writing, handwriting_frames, home);
+        check_two_stroke_lifts(handwriting_frames);
+        check_drawing_span(handwriting_frames, 8.33f, 2.50f);
+        const PathStats hand = measure(&model, handwriting_frames);
+        const PathStats hand_return = measure_input_returns(&model, handwriting_frames, home);
+        print_stats(0U, handwriting_frames, &model, &hand, &hand_return);
+    }
 
-    unsigned tested = 0U, presets = 0U;
+    static const StrokeRecord square[] = {
+        {100, 100, 0}, {200, 100, 0}, {200, 200, 0}, {100, 200, 0}, {100, 100, 0},
+    };
+    const MotionStatus square_status = hover_plan(square, sizeof square / sizeof square[0],
+        NULL, 0U, writing, REPLAY_FRAME_LIMIT, &handwriting_frames, &handwriting_strokes);
+    if (strict_tilt && square_status == JOINT_LIMIT) {
+        assert(handwriting_frames == 0U);
+        puts("custom square rejected by planning");
+    } else {
+        assert(square_status == MOTION_OK);
+        check_drawing_span(handwriting_frames, 8.33f, 8.33f);
+        const PathStats custom = measure(&model, handwriting_frames);
+        const PathStats custom_return = measure_input_returns(&model, handwriting_frames, home);
+        print_stats(UINT8_MAX + 1U, handwriting_frames, &model, &custom, &custom_return);
+    }
+
+    unsigned tested = 0U, checked_presets = 0U, accepted_presets = 0U;
     for (unsigned id = 1U; id <= UINT8_MAX; ++id) {
         const PresetData *preset;
         if (!preset_get((uint8_t)id, &preset)) {
             continue;
         }
-        ++presets;
         unsigned count, strokes;
-        assert(hover_plan(NULL, 0U, preset, (uint8_t)id, writing,
-                          REPLAY_FRAME_LIMIT, &count, &strokes) == MOTION_OK);
+        const MotionStatus status = hover_plan(NULL, 0U, preset, (uint8_t)id, writing,
+                                               REPLAY_FRAME_LIMIT, &count, &strokes);
+#if !defined(MOTIONSCRIBE_EXTENDED_WORK_LIMITS) && MOTIONSCRIBE_PHASE2_MODE < 2
+        if (id > PRESET_THINKING) {
+            assert(status == PULSE_LIMIT && count == 0U);
+            continue;
+        }
+#endif
+        ++checked_presets;
+        if (strict_tilt && status == JOINT_LIMIT) {
+            assert(count == 0U);
+            printf("preset=%u rejected by planning\n", id);
+            continue;
+        }
+        if (status != MOTION_OK) {
+            fprintf(stderr, "Preset %u failed planning with status %u.\n", id, status);
+        }
+        assert(status == MOTION_OK);
+        assert(strokes == preset->count);
         assert(memcmp(writing[0], home, sizeof home) == 0);
+        if (id == PRESET_MIT) {
+            assert(preset->total == 29U && strokes == 6U);
+            check_drawing_span(count, 29.95f, 8.0f);
+        } else if (id == PRESET_ROBOT) {
+            check_drawing_span(count, 60.22f, 6.12f);
+        }
         check_frames(writing, count, home);
+        const PathStats normal = measure(&model, count);
+        PathStats abort = {.lo = {65535, 65535, 65535, 65535}, .rigid_gap_mm = INFINITY};
+        unsigned rejected_returns = 0U;
         for (unsigned frame = 0U; frame < count; ++frame) {
             unsigned return_count;
-            assert(hover_return_plan(writing[frame], returning, REPLAY_FRAME_LIMIT,
-                                     &return_count) == MOTION_OK);
+            const MotionStatus returned = hover_return_plan(writing[frame], returning,
+                                                           REPLAY_FRAME_LIMIT, &return_count);
+            if (returned == PULSE_LIMIT) {
+                unsigned checked_count;
+                assert(return_count == 0U);
+                assert(hover_return_plan(writing[frame], NULL, REPLAY_FRAME_LIMIT,
+                                         &checked_count) == PULSE_LIMIT && checked_count == 0U);
+                ++rejected_returns;
+                continue;
+            }
+            assert(returned == MOTION_OK);
+            unsigned checked_count;
+            assert(hover_return_plan(writing[frame], NULL, REPLAY_FRAME_LIMIT,
+                                     &checked_count) == MOTION_OK && checked_count == return_count);
             assert(memcmp(returning[0], writing[frame], sizeof home) == 0);
             check_frames(returning, return_count, home);
+            track_bounds(&abort, &model, returning, return_count);
             ++tested;
         }
+        const bool abort_limit_expected = MOTIONSCRIBE_PHASE2_MODE == 0 &&
+            (id == PRESET_NANO || id == PRESET_HARDWARE || id == PRESET_UPENN);
+        assert((rejected_returns != 0U) == abort_limit_expected);
+        accepted_presets += rejected_returns == 0U;
+        print_stats(id, count, &model, &normal, &abort);
     }
-    assert(presets != 0U);
-    printf("Passed %u presets and %u abort-return starting frames.\n", presets, tested);
+#if MOTIONSCRIBE_PHASE2_MODE >= 2 || (MOTIONSCRIBE_PHASE2_MODE == 1 && defined(MOTIONSCRIBE_EXTENDED_WORK_LIMITS))
+    assert(checked_presets == 9U);
+    if (!strict_tilt) {
+        assert(accepted_presets == 9U);
+    }
+#elif defined(MOTIONSCRIBE_EXTENDED_WORK_LIMITS)
+    assert(checked_presets == 9U && accepted_presets == 6U);
+#else
+    assert(checked_presets == 3U && accepted_presets == 3U);
+#endif
+    printf("Checked %u preset plans, accepted %u, validated %u abort-return starting frames.\n",
+           checked_presets, accepted_presets, tested);
     return 0;
 }

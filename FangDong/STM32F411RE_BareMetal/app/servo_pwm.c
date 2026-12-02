@@ -23,7 +23,6 @@ static void configure_timer(TIM_TypeDef *timer, uint32_t channels)
     timer->EGR = TIM_EGR_UG;
     timer->SR = 0U;
     timer->CCER = channels;
-    timer->CR1 |= TIM_CR1_CEN;
 }
 
 void servo_pwm_init(void)
@@ -40,6 +39,11 @@ void servo_pwm_init(void)
     TIM3->CCMR1 = pwm_ch1 | pwm_ch2;
     configure_timer(TIM2, TIM_CCER_CC2E | TIM_CCER_CC3E);
     configure_timer(TIM3, TIM_CCER_CC1E | TIM_CCER_CC2E);
+
+    // TIM2 的 enable TRGO 经 ITR1 启动 TIM3。两组 PWM 使用同一 APB1 时钟。
+    TIM2->CR2 = TIM_CR2_MMS_0;
+    TIM3->SMCR = TIM_SMCR_TS_0 | TIM_SMCR_SMS_2 | TIM_SMCR_SMS_1;
+    TIM2->CR1 |= TIM_CR1_CEN;
 
     // 笔架替代原夹爪，S5 的 D10/PB6 始终保持低电平。
     GPIOB->BSRR = 1U << (6U + 16U);

@@ -1,57 +1,122 @@
 #include "v4_kinematics.h"
 #include <math.h>
+#include <string.h>
 
-static const float shoulder_height_mm = 96.0f;
-static const float upper_arm_mm = 65.0f;
+static const V4Geometry legacy_geometry = {
+    .shoulder_height_mm = V4_LEGACY_SHOULDER_MM, .upper_arm_mm = V4_UPPER_ARM_MM,
 #ifdef MOTIONSCRIBE_V4_1472_GEOMETRY
-// 名义腕姿固定在 1472 µs。腕坐标的 +X 沿前臂，笔夹到笔尖沿 -Z。
-static const float distal_x_mm = 60.0f + 58.0f;
-static const float distal_z_mm = -73.0f;
+    .forearm_mm = V4_FOREARM_MM, .clamp_offset_mm = V4_WRIST_TO_CLAMP_MM,
+    .pen_length_mm = V4_PEN_LENGTH_MM,
 #else
-static const float distal_x_mm = 100.0f;
-static const float distal_z_mm = 0.0f;
+    .forearm_mm = V4_LEGACY_ALTERNATE_FORWARD_MM,
 #endif
-static const Tip pulse_reference_tip = {150.0f, 0.0f, 110.0f};
-static const uint16_t pulse_reference_us[ARM_JOINTS] = {1472U, 1492U, 1162U};
-static const int pulse_direction[ARM_JOINTS] = {-1, -1, 1};
-static const float us_per_rad = 1856.0f / 3.14159265358979323846f;
+};
+static const Tip pulse_reference_tip = V4_LEGACY_REF_TIP;
+static const uint16_t pulse_reference_us[ARM_JOINTS] = V4_LEGACY_REF_US;
+static const float mechanical_slope[ARM_JOINTS] = V4_LEGACY_SIGNED_SLOPE;
 
-const Tip v4_home_tip = {150.0f, 0.0f, 112.0f};
-const PulseLimits v4_hover_limits = {{1432, 1432, 1101}, {1512, 1552, 1202}};
-const PulseLimits v4_wide_hover_limits = {{1265, 1375, 990}, {1680, 1585, 1315}};
+#ifdef MOTIONSCRIBE_EXTENDED_WORK_LIMITS
+const PulseLimits v4_hover_limits = V4_LEGACY_WORK;
+#else
+const PulseLimits v4_hover_limits = V4_LEGACY_NARROW;
+#endif
+const PulseLimits v4_wide_hover_limits = V4_LEGACY_OUTER;
 
-MotionStatus v4_ik_angles(Tip tip, float angles[ARM_JOINTS])
+static float legacy_slope(unsigned axis)
 {
-    if (!angles || !isfinite(tip.x) || !isfinite(tip.y) || !isfinite(tip.z)) {
+    return axis == 0U ? mechanical_slope[axis] : -mechanical_slope[axis];
+}
+
+bool v4_pulse_within_limits(const uint16_t pulse[ARM_JOINTS], const PulseLimits *limits)
+{
+    for (unsigned axis = 0U; axis < ARM_JOINTS; ++axis) {
+        if (pulse[axis] < limits->low[axis] || pulse[axis] > limits->high[axis] ||
+            pulse[axis] < v4_wide_hover_limits.low[axis] ||
+            pulse[axis] > v4_wide_hover_limits.high[axis]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static Tip forward_pitch(const V4Geometry *g, float yaw, float shoulder, float elbow, float roll)
+{
+    const float phi = shoulder + elbow;
+    const float forward = g->forearm_mm + g->clamp_offset_mm;
+    const float down = g->pen_length_mm * cosf(roll);
+    const float r = g->shoulder_forward_mm + g->upper_arm_mm * cosf(shoulder)
+                  + forward * cosf(phi) + down * sinf(phi);
+    const float s = g->shoulder_side_mm + g->pen_length_mm * sinf(roll);
+    const float cy = cosf(yaw), sy = sinf(yaw);
+    return (Tip){r * cy - s * sy, r * sy + s * cy,
+                 g->shoulder_height_mm + g->upper_arm_mm * sinf(shoulder) +
+                 forward * sinf(phi) - down * cosf(phi)};
+}
+
+static MotionStatus inverse_pitch(const V4Geometry *g, Tip tip, float roll,
+                                 float angles[ARM_JOINTS])
+{
+    if (!angles || !isfinite(tip.x) || !isfinite(tip.y) || !isfinite(tip.z) || !isfinite(roll)) {
         return BAD_INPUT;
     }
-
-    const float height = tip.z - shoulder_height_mm;
-    const float radius = hypotf(tip.x, tip.y);
-    const float upper = upper_arm_mm, lower = hypotf(distal_x_mm, distal_z_mm);
-    const float cosine = (radius * radius + height * height - upper * upper - lower * lower) /
-                         (2.0f * upper * lower);
-    if (tip.x <= 1.0f || fabsf(cosine) >= 0.995f) {
+    const float s = g->shoulder_side_mm + g->pen_length_mm * sinf(roll);
+    const float r2 = tip.x * tip.x + tip.y * tip.y - s * s;
+    if (tip.x <= 1.0f || r2 <= 0.0f) {
         return UNREACHABLE;
     }
 
-    // 统一采用负肘角分支，避免连续轨迹中切换构型。
+    const float base_r = s == 0.0f ? hypotf(tip.x, tip.y) : sqrtf(r2);
+    const float r = base_r - g->shoulder_forward_mm;
+    const float h = tip.z - g->shoulder_height_mm;
+    const float forward = g->forearm_mm + g->clamp_offset_mm;
+    const float down = g->pen_length_mm * cosf(roll);
+    const float distal = hypotf(forward, down);
+    const float upper = g->upper_arm_mm;
+    const float cosine = (r * r + h * h - upper * upper - distal * distal) /
+                         (2.0f * upper * distal);
+    if (r <= 0.0f || fabsf(cosine) >= 0.995f) {
+        return UNREACHABLE;
+    }
+
     const float elbow = -acosf(cosine);
-    angles[0] = atan2f(tip.y, tip.x);
-    angles[1] = atan2f(height, radius) -
-                atan2f(lower * sinf(elbow), upper + lower * cosf(elbow));
-    angles[2] = elbow - atan2f(distal_z_mm, distal_x_mm);
+    angles[0] = atan2f(tip.y, tip.x) - atan2f(s, base_r);
+    angles[1] = atan2f(h, r) - atan2f(distal * sinf(elbow), upper + distal * cosf(elbow));
+    angles[2] = elbow - atan2f(-down, forward);
     return MOTION_OK;
+}
+
+Tip v4_joint_fk(const V4Geometry *geometry, const float q[SERVO_AXES])
+{
+    return forward_pitch(geometry, q[0], V4_HALF_PI - q[1], -q[2], q[3]);
+}
+
+MotionStatus v4_joint_ik(const V4Geometry *geometry, Tip tip, float roll, float q[SERVO_AXES])
+{
+    float pitch[ARM_JOINTS];
+    const MotionStatus status = inverse_pitch(geometry, tip, roll, pitch);
+    if (status == MOTION_OK) {
+        q[0] = pitch[0];
+        q[1] = V4_HALF_PI - pitch[1];
+        q[2] = -pitch[2];
+        q[3] = roll;
+    }
+    return status;
+}
+
+float v4_pen_tilt(const float q[SERVO_AXES])
+{
+    const float down = cosf(V4_HALF_PI - q[1] - q[2]) * cosf(q[3]);
+    return acosf(fmaxf(-1.0f, fminf(1.0f, down)));
+}
+
+MotionStatus v4_ik_angles(Tip tip, float angles[ARM_JOINTS])
+{
+    return inverse_pitch(&legacy_geometry, tip, 0.0f, angles);
 }
 
 Tip v4_fk_tip(const float angles[ARM_JOINTS])
 {
-    const float distal = angles[1] + angles[2];
-    const float radius = upper_arm_mm * cosf(angles[1])
-                       + distal_x_mm * cosf(distal) - distal_z_mm * sinf(distal);
-    return (Tip){radius * cosf(angles[0]), radius * sinf(angles[0]),
-        shoulder_height_mm + upper_arm_mm * sinf(angles[1])
-            + distal_x_mm * sinf(distal) + distal_z_mm * cosf(distal)};
+    return forward_pitch(&legacy_geometry, angles[0], angles[1], angles[2], 0.0f);
 }
 
 MotionStatus v4_calibration_init(V4Calibration *calibration)
@@ -60,42 +125,52 @@ MotionStatus v4_calibration_init(V4Calibration *calibration)
            ? MOTION_OK : BAD_CONFIG;
 }
 
+void v4_legacy_reference(const V4Calibration *calibration, float angle[SERVO_AXES],
+                         uint16_t pulse[SERVO_AXES], float slope[SERVO_AXES])
+{
+    angle[0] = calibration->reference_angles[0];
+    angle[1] = V4_HALF_PI - calibration->reference_angles[1];
+    angle[2] = -calibration->reference_angles[2];
+    angle[SERVO_WRIST] = 0.0f;
+    memcpy(pulse, pulse_reference_us, sizeof pulse_reference_us);
+    memcpy(slope, mechanical_slope, sizeof mechanical_slope);
+    pulse[SERVO_WRIST] = V4_FIXED_WRIST_US;
+    slope[SERVO_WRIST] = 0.0f;
+}
+
 Tip v4_pwm_to_tip(const uint16_t pulse[ARM_JOINTS], const V4Calibration *calibration)
 {
     float angles[ARM_JOINTS];
-    for (unsigned joint = 0U; joint < ARM_JOINTS; ++joint) {
-        const int delta_us = (int)pulse[joint] - pulse_reference_us[joint];
-        angles[joint] = calibration->reference_angles[joint]
-                      + delta_us / (pulse_direction[joint] * us_per_rad);
+    for (unsigned axis = 0U; axis < ARM_JOINTS; ++axis) {
+        const int delta_us = (int)pulse[axis] - pulse_reference_us[axis];
+        angles[axis] = calibration->reference_angles[axis] + delta_us / legacy_slope(axis);
     }
     return v4_fk_tip(angles);
 }
 
 MotionStatus v4_tip_to_pwm(Tip tip, const V4Calibration *calibration,
-                           const PulseLimits *limits, uint16_t pulse[ARM_JOINTS])
+                          const PulseLimits *limits, uint16_t pulse[ARM_JOINTS])
 {
     float angles[ARM_JOINTS];
-    // 全部关节通过限位后才写入调用方缓冲区，避免留下半组脉宽。
     uint16_t candidate[ARM_JOINTS];
-
-    MotionStatus status = v4_ik_angles(tip, angles);
+    const MotionStatus status = v4_ik_angles(tip, angles);
     if (status != MOTION_OK) {
         return status;
     }
     if (tip_distance(v4_fk_tip(angles), tip) > 0.05f) {
         return TIP_ERROR;
     }
-
-    for (unsigned joint = 0U; joint < ARM_JOINTS; ++joint) {
-        const long us = lroundf(pulse_reference_us[joint] + pulse_direction[joint] * us_per_rad *
-                                (angles[joint] - calibration->reference_angles[joint]));
-        if (us < limits->low[joint] || us > limits->high[joint]) {
+    for (unsigned axis = 0U; axis < ARM_JOINTS; ++axis) {
+        const long us = lroundf(pulse_reference_us[axis] +
+                               legacy_slope(axis) * (angles[axis] - calibration->reference_angles[axis]));
+        if (us < 0L || us > UINT16_MAX) {
             return PULSE_LIMIT;
         }
-        candidate[joint] = (uint16_t)us;
+        candidate[axis] = (uint16_t)us;
     }
-    for (unsigned joint = 0U; joint < ARM_JOINTS; ++joint) {
-        pulse[joint] = candidate[joint];
+    if (!v4_pulse_within_limits(candidate, limits)) {
+        return PULSE_LIMIT;
     }
+    memcpy(pulse, candidate, sizeof candidate);
     return MOTION_OK;
 }
