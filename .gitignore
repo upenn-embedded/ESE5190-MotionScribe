@@ -20,3 +20,6 @@
 
 #User Specific Files
 *.atsuo
+
+# Python bytecode caches
+__pycache__/

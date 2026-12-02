@@ -1,0 +1,104 @@
+{
+  "generation": 1,
+  "source": "preset",
+  "preset_id": 4,
+  "original_count": 153,
+  "pre_ik_count": 433,
+  "starting_tip_mm": [
+    128.22000122070312,
+    4.300000190734863,
+    99.0
+  ],
+  "stroke_metrics": [
+    {
+      "stroke_id": 0,
+      "original_count": 15,
+      "contact_count": 31,
+      "start_error_mm": 7.297808972241476e-06,
+      "end_error_mm": 7.302673166343588e-06,
+      "original_vertices_to_contact_polyline_max_mm": 3.0737650414849236e-06,
+      "contact_vertices_to_original_polyline_max_mm": 0.034158366749647846
+    },
+    {
+      "stroke_id": 1,
+      "original_count": 2,
+      "contact_count": 9,
+      "start_error_mm": 2.442358959900961e-06,
+      "end_error_mm": 5.472806646291206e-06,
+      "original_vertices_to_contact_polyline_max_mm": 2.442358959900961e-06,
+      "contact_vertices_to_original_polyline_max_mm": 5.472806646291206e-06
+    },
+    {
+      "stroke_id": 2,
+      "original_count": 24,
+      "contact_count": 39,
+      "start_error_mm": 2.99689876773387e-06,
+      "end_error_mm": 6.68890612160604e-06,
+      "original_vertices_to_contact_polyline_max_mm": 6.68890612160604e-06,
+      "contact_vertices_to_original_polyline_max_mm": 0.04543489729916727
+    },
+    {
+      "stroke_id": 3,
+      "original_count": 15,
+      "contact_count": 31,
+      "start_error_mm": 5.295022012825275e-07,
+      "end_error_mm": 5.927834008046555e-07,
+      "original_vertices_to_contact_polyline_max_mm": 7.181751522461031e-06,
+      "contact_vertices_to_original_polyline_max_mm": 0.03423338091046264
+    },
+    {
+      "stroke_id": 4,
+      "original_count": 2,
+      "contact_count": 9,
+      "start_error_mm": 4.339389983020884e-06,
+      "end_error_mm": 1.313448510310848e-06,
+      "original_vertices_to_contact_polyline_max_mm": 1.313448510310848e-06,
+      "contact_vertices_to_original_polyline_max_mm": 4.339389983020884e-06
+    },
+    {
+      "stroke_id": 5,
+      "original_count": 22,
+      "contact_count": 40,
+      "start_error_mm": 7.447702854679395e-07,
+      "end_error_mm": 5.613973256101845e-06,
+      "original_vertices_to_contact_polyline_max_mm": 7.171627268296265e-06,
+      "contact_vertices_to_original_polyline_max_mm": 0.0612902166094504
+    },
+    {
+      "stroke_id": 6,
+      "original_count": 13,
+      "contact_count": 21,
+      "start_error_mm": 1.3596567271940706e-06,
+      "end_error_mm": 4.133852550117363e-06,
+      "original_vertices_to_contact_polyline_max_mm": 6.657315000401209e-06,
+      "contact_vertices_to_original_polyline_max_mm": 0.04908229059279728
+    },
+    {
+      "stroke_id": 7,
+      "original_count": 11,
+      "contact_count": 16,
+      "start_error_mm": 4.89424024689649e-07,
+      "end_error_mm": 1.4048022499838782e-06,
+      "original_vertices_to_contact_polyline_max_mm": 7.396505424440429e-06,
+      "contact_vertices_to_original_polyline_max_mm": 0.03529019130046627
+    },
+    {
+      "stroke_id": 8,
+      "original_count": 26,
+      "contact_count": 36,
+      "start_error_mm": 4.46307640694106e-06,
+      "end_error_mm": 2.886564289693044e-06,
+      "original_vertices_to_contact_polyline_max_mm": 7.3556264704688675e-06,
+      "contact_vertices_to_original_polyline_max_mm": 0.03966027820900156
+    },
+    {
+      "stroke_id": 9,
+      "original_count": 23,
+      "contact_count": 39,
+      "start_error_mm": 7.116325506980738e-06,
+      "end_error_mm": 7.116325506980738e-06,
+      "original_vertices_to_contact_polyline_max_mm": 8.230978259085477e-06,
+      "contact_vertices_to_original_polyline_max_mm": 0.05197110522304322
+    }
+  ]
+}
