@@ -119,7 +119,7 @@ static MotionStatus check_job(bool use_mit)
 
 ## D. 参数怎么改
 
-下表中“配置头”指 [`app/v4_calibration_config.h`](app/v4_calibration_config.h)，数组按 S1–S4。机械结构图和旧坐标见 [ARM_MODEL.md](ARM_MODEL.md)，当前联调值以配置头和本页为准。
+下表中“配置头”指 [`app/v4_calibration_config.h`](app/v4_calibration_config.h)，数组按 S1–S4。机械尺寸、坐标和标定参考见 [ARM_MODEL.md](ARM_MODEL.md)，当前联调值以配置头和本页为准。
 
 | 参数 | 当前值和单位 | 修改位置及作用 | 修改后验证 |
 |---|---|---|---|
@@ -226,7 +226,7 @@ foreach ($mode in 2, 3) {
 | ARM GCC | 正式四轴和固定腕均链接通过。四轴 Flash **32.8 KiB**，静态 RAM **87.7 KiB**，扣除链接器预留后余 **38.8 KiB**。最长预设 NANO 占 **3,610/5,000 帧**。 |
 | 实体 | 新版机械 Home、实体安全窗、实际笔迹与压力、PWM 波形、物理 B1 响应及规划耗时均待测。 |
 
-验证来源为本地 `build/host-phase2-{2,3}/final-ctest.txt`、`build/tilt-comparison.csv` 和正式 ELF 的链接 map。构建产物和日志在本地生成。
+验证来源为本地 `build/host-phase2-{2,3}/final-ctest.txt`、`build/tilt-comparison.csv` 和正式 ELF 的链接 map。构建产物和日志在本地生成。九种预设的逐项帧数见 [机械模型与标定](ARM_MODEL.md#preset-verification)。
 
 ## G. 已知问题与排障
 

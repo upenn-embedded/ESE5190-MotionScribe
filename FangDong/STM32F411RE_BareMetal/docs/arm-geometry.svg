@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="430" viewBox="0 0 800 430" role="img" aria-labelledby="title description">
   <title id="title">MotionScribe V4 mechanical geometry</title>
-  <desc id="description">Side-view schematic with a vertical base axis through S1. S1 to S2 is a fixed 40 mm span. The upper arm from S2 to S3 is 65 mm, the forearm from S3 to S4 is 60 mm, and the pen clamp center C is 58 mm from S4. The tool center point is 73 mm from C. Firmware holds S4 at 1472 microseconds.</desc>
+  <desc id="description">Side-view schematic with a vertical base axis through S1. S1 to S2 is a fixed 40 mm span. The upper arm from S2 to S3 is 65 mm, the forearm from S3 to S4 is 60 mm, and the pen clamp center C is 58 mm from S4. The tool center point is 73 mm from C. S4 rolls about the forearm axis pointing from S3 to S4.</desc>
   <defs>
     <marker id="axis-arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
       <path d="M0 0 L7 4 L0 8 Z" fill="#235a91"/>
@@ -51,6 +51,6 @@
       <text x="562" y="296">73 mm</text>
     </g>
     <rect x="550" y="112" width="222" height="35" rx="8" fill="#e2f2ed" stroke="#a8cdc3"/>
-    <text x="563" y="135" font-size="16" font-weight="600" fill="#14594e">S4 PWM held at 1472 µs</text>
+    <text x="563" y="135" font-size="16" font-weight="600" fill="#14594e">S4 roll axis: S3 → S4</text>
   </g>
 </svg>

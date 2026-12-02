@@ -4,7 +4,7 @@
     {
       "type": "stlinkgdbtarget",
       "request": "launch",
-      "name": "Debug MotionScribe V4 application with ST-LINK",
+      "name": "Debug MotionScribe V4 mechanical roll (PWM off by default)",
       "cwd": "${workspaceFolder}/STM32F411RE_BareMetal",
       "deviceName": "STM32F411RET6",
       "deviceCore": "Cortex-M4",
@@ -12,8 +12,8 @@
       "serverInterface": "SWD",
       "imagesAndSymbols": [
         {
-          "imageFileName": "${workspaceFolder}/STM32F411RE_BareMetal/build/motionscribe-v4-1472/motionscribe_hover.elf",
-          "symbolFileName": "${workspaceFolder}/STM32F411RE_BareMetal/build/motionscribe-v4-1472/motionscribe_hover.elf"
+          "imageFileName": "${workspaceFolder}/STM32F411RE_BareMetal/build/motionscribe-v4-mechanical-roll/motionscribe_hover.elf",
+          "symbolFileName": "${workspaceFolder}/STM32F411RE_BareMetal/build/motionscribe-v4-mechanical-roll/motionscribe_hover.elf"
         }
       ],
       "runEntry": "main"
