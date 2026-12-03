@@ -6,6 +6,27 @@
 
 **当前联调镜像的 PWM 引脚保持低电平。** 四轴实体标定和安全行程确认仍待完成。固定腕对照 `motionscribe-v4-mechanical-fixed` 使用同一机械 Home、纸面和缩放。
 
+### Demo Guide
+
+**放行条件**。当前四轴 preset 的 PWM 关闭。先按 [构建与 PWM 启用条件](#e-构建测试与运行) 完成实体标定、净空检查及悬空验证。切勿用旧 `motionscribe-v4-1472` 代替新模型。PWM-off 联调可检查通信和规划状态。
+
+| 演示内容 | 建议 | 名义 Home 到 Home 回放 |
+|---|---|---:|
+| **HAPPY** | 首演。1,584 帧，S1 累计约 7.2°，模型最大书写倾角约 21.72°。先实体确认曲线和分笔。 | **31.7 s** |
+| **手写 L** | 一笔向下再向右。用三点参考 `(80,60) → (80,160) → (160,160)` 像素，短而非对称，便于看出翻转和拐角。 | **20.5 s** |
+| **THINKING** | 备用预设。1,746 帧，S1 累计约 6.4°。 | **34.9 s** |
+| **MIT** | 确认实际落纸效果后再演示文字。六笔，模型约 30 × 8 mm，最大书写倾角约 24.90°，接近当前 25° 上限。 | **46.0 s** |
+
+回放时间用 20 ms × 帧数估算，包含接近、抬笔和回程。上电首次 Home 锁存后另有 600 ms 等待。主机四轴轨迹审计约 6.4 s，包含九个预设和手写样本的逐帧回程重算。STM32 单任务规划时间和实体写字时间须在彩排时测量，Pi 界面约每 1.5 s 读一次规划状态。NANO、HARDWARE、ROBOT 的名义回放约 71–72 s，且 S1 累计运动明显更大，优先留给离线验证。
+
+1. 确认镜像和已获准测试的机械起始姿态。使用 [Pi 触摸屏程序](../../HaoYu/11_25_MVP_DEMO/MotionScribe_Auto_UI_Points/motionscribe_auto_points_ui.py) 的 `--i2c` 模式。上电后先短按一次 B1，等实体 Home 稳定，再提交。
+2. 从 Emoji 选 Happy，点一次 **START**。UI 的 `PASS` 表示规划成功且已 ACK。等待实际写完、抬笔回 Home，再提交下一项。
+3. 进入手写页，短画一个 L，点 **START**。**CLEAR** 只清除屏幕草稿。UI **PAUSE** 只停本地动画。需要取消已提交任务时按实体 B1。
+4. 接收或预检时按 B1 会丢弃未执行任务，旧上传随后会被拒绝。此时 UI 可能显示 transfer failed，等它退出再重新画或提交。Ready 空闲时重复按 B1 保持原姿态。运动中短按 B1 会丢弃余下轨迹、解除预压、抬笔并回 Home，回程中再按会被忽略。
+5. 如失败，先确认正确 ELF 和 PWM 状态，再区分 **I²C/预检/实体回放**。`BUSY` 时等回程及 ACK。规划报错后，可用空闲时的 B1 清除错误结果，再发一个短任务。带载静止抖动时，先测舵机接头处的 PWM 和供电。
+
+彩排先确认 D9/D6/D5/D3 的脉宽与供电、首次 Home 净空、纸面与笔尖压缩行程。然后做悬空 HAPPY、落纸 HAPPY、手写 L、书写中 B1 和连续两轮接单。站在纸张外侧、朝底座看，用 L 检查上下和左右方向。需要调字形时，按[参数表](#d-参数怎么改)从统一 XY 缩放、书写帧步长、抬笔高度或 S1/S4 代价入手，每次只改一项并重跑路径和中止回程。
+
 ## B. 系统工作流
 
 ~~~mermaid
@@ -41,7 +62,7 @@ Pi 的 `GET_STATUS = COMPLETED` 表示**规划及回程预检完成**。执行�
 | **Cartesian 规划** [接口](app/hover_plan.h) · [实现](app/hover_plan.c) | `hover_plan()` 接收完整手写记录或 `PresetData`，产出包含 Home、落笔、抬笔、转场和回 Home 的帧，以及状态、帧数和笔画数。固件使用 `hover_plan_poll()`，回调处理 B1 和 I²C。规划器由前台独占，依赖固定版本的 Ray 重采样器、预设和头文件。 | 改路径阶段、轨迹采样或帧容量策略时。 |
 | **坐标转换和缩放** [`plan_xy()`、`build_replay()`](app/hover_plan.c) | 内部函数，由 `hover_plan()` 调用。先取 Ray 的 IK 前路径，再统一做 XY 缩放与居中，落笔与抬笔高度由纸面配置决定。 | 改方向或居中方式时。字体大小直接改缩放参数。 |
 | **任务管理** [实现](app/motion_task.c) | Ray 协议调用 `motion_command()` 交接任务，主循环调用 `motion_task_service(poll)` 预检并发布帧，进度及错误写入 `g_motion`。常见拒绝包括 `MOTION_BUSY`、`BAD_TASK_STATE`、`BAD_PRESET_ID`。 | 改输入交接、状态或预检节奏时。 |
-| **Replay / B1** [接口](app/replay.h) · [实现](app/replay.c) | `replay_init()` 求当前 Home 帧。`replay_reserve()` 成功后使用 `replay_staging()`，通过预检后 `replay_publish(count)`；失败则 `replay_cancel()`。`replay_service()` 处理按键及帧时钟。首次有效 B1 下发 Home，锁存后等待 600 ms，再执行已发布任务。 | 改 B1、LD2、回放或缓冲区释放时序时。 |
+| **Replay / B1** [接口](app/replay.h) · [实现](app/replay.c) | `replay_init()` 求当前 Home 帧。`replay_reserve()` 后使用 `replay_staging()`，通过预检后 `replay_publish(count)`。`replay_service()` 处理按键和帧时钟。首次 B1 下发 Home；后续 B1 可取消未开始任务，书写中则触发回程。 | 改 B1、LD2、回放或缓冲区释放时序时。 |
 | **PWM 驱动** [接口](app/servo_pwm.h) · [实现](app/servo_pwm.c) | `servo_pwm_init()` 配置定时器。`servo_pwm_take_frame_tick()` 在 TIM3 更新且两组计数器均处于前 4 ms 窗口时返回真。`servo_pwm_set_pose(joints, wrist_us)` 把前三轴和 S4 写入 CCR 预装载寄存器。底层信任调用方脉宽，正式运动走任务与回放入口。 | 改引脚、定时器或 PWM 时序时。 |
 | **I²C 通信** [目标端](app/i2c_target.c) · [Ray 依赖](cmake/ray-core.cmake) | I²C1 负责字节收发与总线恢复。`wire_request()` 校验 64 字节消息（CRC16-CCITT-FALSE），转交任务层并填充应答。`wire_tick()` 检查接收超时。 | 改总线行为时。协议字段变更需和 Pi 端一起验证。 |
 | **机械标定** [配置](app/v4_calibration_config.h) | 机械 profile 启动时读取尺寸、参考角、参考脉宽、带符号斜率和三组限位。PWM 已启用时，配置校验失败会阻止执行。 | 实测尺寸、舵机映射、安全窗、纸面或压力后。 |
@@ -111,7 +132,7 @@ static MotionStatus check_job(bool use_mit)
 
 - **Pi 提交任务**。先发 `PING`。手写用 `START_HANDWRITING → WRITE_CHUNK → COMMIT_HANDWRITING`，最多 384 条记录。MIT 用 `SELECT_FLASH`，ID 为 10。提交后轮询 `GET_STATUS`，读取终态及所需结果后发 `ACK_RESULT`。`READ_ORIGINAL` 和 `READ_PREIK` 提供 Ray 协议的输入及采样预览。
 - **回 Home**。按 B1，`replay_service()` 在有效帧窗口下发 Home。首次按键直接使用目标 PWM；实体起始角未知。启用输出后，首次按键前须确认起始姿态和路径安全。
-- **抬笔与落笔**。正常流程由 `hover_plan()` 处理 `TRAVEL_UP → LOWER → DRAW → LIFT`。抬笔目标为纸面上方 5 mm，跨笔画使用 10 mm 转场净高。调试回程可调用 `hover_return_plan(current, frames, capacity, &count)`，输入当前指令帧，产出经过检查的抬笔、腕部回中和 Home 帧。`frames = NULL` 时只检查并返回所需帧数。书写中按 B1 走同一回程规划。规划失败时保留最后一条 PWM 指令，LD2 快闪并拒绝新任务。
+- **抬笔与落笔**。正常流程由 `hover_plan()` 处理 `TRAVEL_UP → LOWER → DRAW → LIFT`。抬笔目标为纸面上方 5 mm，跨笔画使用 10 mm 转场净高。调试回程可调用 `hover_return_plan(current, frames, capacity, &count)`，输入当前指令帧，产出经过检查的抬笔、腕部回中和 Home 帧。`frames = NULL` 时只检查并返回所需帧数。书写中按 B1 走同一回程规划。规划失败时保留最后一条 PWM 指令，LD2 快闪并拒绝新任务。运行中止后的回程计时以实体测试为准。
 
 | 预设 | HAPPY | ANGRY | THINKING | NANO | HARDWARE | ROBOT | UPENN | YALE | MIT |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -222,11 +243,11 @@ foreach ($mode in 2, 3) {
 |---|---|
 | 数值路径 | 四轴 25° 下，九种预设、手写和自定义方形均通过；九种预设共 **23,781 个中止起点**。当前中心和求解策略在 15°、20° 下均拒绝全部九种预设的完整轨迹。 |
 | 数值 A/B | 九种预设的 S1 累计转角由 **461.1° 降至 310.0°（32.8%）**。S4 最大横向贡献 **15.09 mm**；四轴量化路点的最大模型 TCP 误差 **0.274 mm**，最大落笔倾角 **24.90°**。 |
-| 主机回归 | 最终四轴和固定腕的运动学及轨迹通过，固定腕协议通过。Windows 应用控制拦截了最终四轴的协议测试、两种配置的四项 replay 用例和 15° 最终重跑。15° 的前一次主机运行和数值对比均得到 0/9。 |
-| ARM GCC | 正式四轴和固定腕均链接通过。四轴 Flash **32.8 KiB**，静态 RAM **87.7 KiB**，扣除链接器预留后余 **38.8 KiB**。最长预设 NANO 占 **3,610/5,000 帧**。 |
+| 主机回归 | 本轮四轴版六项受影响回归通过，覆盖九种预设、手写 L、协议接收/规划取消及四项 B1 回放用例。固定腕构建及四项回放用例通过，固定腕的协议和轨迹用例本轮受 Windows 应用控制限制。历史 15° 最终重跑受 Windows 应用控制限制，前一次运行和数值对比均为 0/9。 |
+| ARM GCC | 正式四轴和固定腕均链接通过。四轴 Flash **33.1 KiB**，静态 RAM **87.7 KiB**，扣除链接器预留后余 **38.8 KiB**。最长预设 NANO 占 **3,610/5,000 帧**。 |
 | 实体 | 新版机械 Home、实体安全窗、实际笔迹与压力、PWM 波形、物理 B1 响应及规划耗时均待测。 |
 
-验证来源为本地 `build/host-phase2-{2,3}/final-ctest.txt`、`build/tilt-comparison.csv` 和正式 ELF 的链接 map。构建产物和日志在本地生成。九种预设的逐项帧数见 [机械模型与标定](ARM_MODEL.md#preset-verification)。
+验证来源为本地 `build/host-phase2-3/demo-review.txt`、上一轮 `build/tilt-comparison.csv` 和正式 ELF 的链接 map。构建产物和日志在本地生成。九种预设的逐项帧数见 [机械模型与标定](ARM_MODEL.md#preset-verification)。
 
 ## G. 已知问题与排障
 

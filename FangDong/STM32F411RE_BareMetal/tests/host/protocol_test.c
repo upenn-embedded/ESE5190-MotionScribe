@@ -10,7 +10,8 @@
 #include "motion_task.h"
 #include "replay.h"
 
-enum { WIRE_BAD_CRC = 33, WIRE_BAD_SEQUENCE = 34, WIRE_BAD_OFFSET = 35 };
+enum { WIRE_BAD_FORMAT = 32, WIRE_BAD_CRC = 33, WIRE_BAD_SEQUENCE = 34,
+       WIRE_BAD_OFFSET = 35, WIRE_UNAVAILABLE = 36 };
 static ServoFrame staging[REPLAY_FRAME_LIMIT];
 static bool reserved, pending;
 static unsigned publications;
@@ -98,10 +99,18 @@ static void expect(uint8_t command, uint16_t offset, const uint8_t *data, uint8_
 }
 
 static unsigned planner_polls;
-static void planner_poll(void)
+static bool cancel_on_poll;
+static bool planner_poll(void)
 {
     assert(motion_task_state() == TASK_PLANNING && reserved && !pending);
     ++planner_polls;
+    if (cancel_on_poll) {
+        motion_task_cancel_pending(false);
+        assert(motion_task_cancel_requested() && reserved && !pending);
+        cancel_on_poll = false;
+        return false;
+    }
+    return true;
 }
 
 static void finish_preflight(void)
@@ -110,6 +119,58 @@ static void finish_preflight(void)
         motion_task_service(planner_poll);
     }
     assert(motion_task_state() != TASK_PLANNING);
+}
+
+static void check_b1_cancellation(void)
+{
+    uint8_t reply[WIRE_BYTES];
+    static const uint8_t empty[] = {0U, 0U};
+    static const uint8_t overlong[] = {129U, 1U}; /* 385 */
+    static const uint8_t count[] = {1U, 0U};
+    static const uint8_t dot[] = {64U, 0U, 64U, 0U, 0U};
+    static const uint8_t preset[] = {PRESET_HAPPY};
+    const unsigned prior = publications;
+
+    expect(START_HANDWRITING, 0, empty, sizeof empty, WIRE_BAD_FORMAT, reply);
+    expect(START_HANDWRITING, 0, overlong, sizeof overlong, WIRE_BAD_FORMAT, reply);
+    expect(START_HANDWRITING, 0, count, sizeof count, MOTION_OK, reply);
+    expect(WRITE_CHUNK, 0, dot, sizeof dot, MOTION_OK, reply);
+    motion_task_cancel_pending(false);
+    expect(WRITE_CHUNK, 1, dot, sizeof dot, MOTION_BUSY, reply);
+    expect(COMMIT_HANDWRITING, 0, NULL, 0, MOTION_BUSY, reply);
+    expect(GET_STATUS, 0, NULL, 0, MOTION_OK, reply);
+    assert(reply[8] == TASK_IDLE && reply[11] == 0U && reply[12] == 0U && !reserved);
+
+    expect(START_HANDWRITING, 0, count, sizeof count, MOTION_OK, reply);
+    expect(WRITE_CHUNK, 0, dot, sizeof dot, MOTION_OK, reply);
+    expect(COMMIT_HANDWRITING, 0, NULL, 0, MOTION_OK, reply);
+    cancel_on_poll = true;
+    motion_task_service(planner_poll);
+    assert(!cancel_on_poll && !reserved && !pending && publications == prior);
+    expect(GET_STATUS, 0, NULL, 0, MOTION_OK, reply);
+    assert(reply[8] == TASK_IDLE && reply[11] == 0U && reply[12] == 0U);
+
+    expect(SELECT_FLASH, 0, preset, sizeof preset, MOTION_OK, reply);
+    motion_task_service(planner_poll);
+    assert(motion_task_state() == TASK_PLANNING && reserved && !pending);
+    cancel_on_poll = true;
+    motion_task_service(planner_poll);
+    assert(!cancel_on_poll && !reserved && !pending && publications == prior);
+
+    expect(SELECT_FLASH, 0, preset, sizeof preset, MOTION_OK, reply);
+    finish_preflight();
+    expect(READ_ORIGINAL, 0, NULL, 0, WIRE_UNAVAILABLE, reply);
+    assert(publications == prior + 1U && pending);
+    motion_task_cancel_pending(true);
+    assert(motion_task_state() == TASK_IDLE && !pending && !reserved);
+
+    expect(START_HANDWRITING, 0, count, sizeof count, MOTION_OK, reply);
+    expect(WRITE_CHUNK, 0, dot, sizeof dot, MOTION_OK, reply);
+    expect(COMMIT_HANDWRITING, 0, NULL, 0, MOTION_OK, reply);
+    finish_preflight();
+    assert(motion_task_state() == TASK_COMPLETED && publications == prior + 2U && pending);
+    expect(ACK_RESULT, 0, NULL, 0, MOTION_OK, reply);
+    replay_cancel();
 }
 
 int main(void)
@@ -197,6 +258,7 @@ int main(void)
     assert(!reserved && !pending);
 #endif
     expect(ACK_RESULT, 0, NULL, 0, MOTION_OK, reply);
-    puts("Passed PING/status, CRC, sequence, retry, chunk/commit, ACK, timeout, bad path and next preset.");
+    check_b1_cancellation();
+    puts("Passed wire rejects, retries, upload, B1 cancellation, buffer reuse and the next task.");
     return 0;
 }

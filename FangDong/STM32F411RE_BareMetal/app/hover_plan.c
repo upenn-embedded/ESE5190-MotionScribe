@@ -25,8 +25,8 @@ MotionStatus preik_capture_point(Tip tip, uint8_t stroke, Phase phase, bool stop
         return BAD_INPUT;
     }
     points[point_count++] = (HoverPoint){tip, stroke, phase, stop};
-    if (sampling_poll != NULL && point_count % 16U == 0U) {
-        sampling_poll();
+    if (sampling_poll != NULL && point_count % 16U == 0U && !sampling_poll()) {
+        return BAD_TASK_STATE;
     }
     return MOTION_OK;
 }
@@ -186,8 +186,8 @@ static MotionStatus move_tip(Replay *replay, Tip target, V4Move move)
             return status;
         }
         replay->tip = waypoint;
-        if (replay->poll != NULL) {
-            replay->poll();
+        if (replay->poll != NULL && !replay->poll()) {
+            return BAD_TASK_STATE;
         }
     }
     return MOTION_OK;
@@ -231,8 +231,8 @@ static MotionStatus recenter_wrist(Replay *replay)
             if (status != MOTION_OK) {
                 return status;
             }
-            if (replay->poll != NULL) {
-                replay->poll();
+            if (replay->poll != NULL && !replay->poll()) {
+                return BAD_TASK_STATE;
             }
         }
     }

@@ -185,6 +185,42 @@ static void print_stats(unsigned id, unsigned count, const V4PathModel *model,
 }
 
 #if MOTIONSCRIBE_PHASE2_MODE >= 2
+static void check_demo_l(const V4PathModel *model)
+{
+    static const StrokeRecord letter[] = {{80, 60, 0}, {80, 160, 0}, {160, 160, 0}};
+    const float left = -40.0f * V4_WRITING_MM_PER_PIXEL;
+    const float top = model->surface.writing_x_mm - 50.0f * V4_WRITING_MM_PER_PIXEL;
+    const float bottom = model->surface.writing_x_mm + 50.0f * V4_WRITING_MM_PER_PIXEL;
+    const float draw = model->surface.draw_z_mm;
+    const Tip start = {top, left, draw}, corner = {bottom, left, draw};
+    const Tip end = {bottom, -left, draw};
+    unsigned count, strokes, contacts = 0U;
+    Tip first = {0}, last = {0};
+    float corner_error = INFINITY;
+    assert(hover_plan(letter, 3U, NULL, 0U, writing, REPLAY_FRAME_LIMIT, &count, &strokes) == MOTION_OK);
+    assert(strokes == 1U && memcmp(writing[0], model->home_pulse, sizeof(ServoFrame)) == 0);
+    check_frames(writing, count, model->home_pulse);
+    for (unsigned i = 0U; i < count; ++i) {
+        const Tip tip = v4_path_tip(model, writing[i]);
+        if (fabsf(tip.z - draw) > 0.30f) {
+            continue;
+        }
+        if (contacts++ == 0U) {
+            first = tip;
+        }
+        last = tip;
+        corner_error = fminf(corner_error, tip_distance(corner, tip));
+        assert(fminf(fabsf(tip.y - left), fabsf(tip.x - bottom)) < 0.55f);
+    }
+    assert(contacts > 0U && tip_distance(start, first) < 0.55f);
+    assert(tip_distance(end, last) < 0.55f && corner_error < 0.35f);
+    check_drawing_span(count, -2.0f * left, bottom - top);
+    const PathStats normal = measure(model, count);
+    const PathStats returns = measure_input_returns(model, count, model->home_pulse);
+    printf("demo L: upright start, corner and end checked, %u frames\n", count);
+    print_stats(UINT8_MAX + 2U, count, model, &normal, &returns);
+}
+
 static void check_workspace_accuracy(const V4PathModel *model)
 {
     float exact = 0.0f, quantized = 0.0f;
@@ -230,6 +266,7 @@ int main(void)
 #if MOTIONSCRIBE_PHASE2_MODE >= 2
     if (MOTIONSCRIBE_CONTACT_TILT_DEG >= 25.0f) {
         check_workspace_accuracy(&model);
+        check_demo_l(&model);
     }
 #endif
 

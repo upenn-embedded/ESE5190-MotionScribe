@@ -2,6 +2,7 @@
 #include "hover_plan.h"
 #include "motion_board.h"
 #include "replay.h"
+#include "wire_task_data.h"
 #include "stm32f411xe.h"
 #include <string.h>
 
@@ -13,6 +14,42 @@ static const StrokeRecord *records;
 static const PresetData *preset;
 static size_t record_count;
 static unsigned staged_frames, staged_strokes, checked_frames;
+static bool cancel_requested;
+
+bool motion_task_cancel_requested(void)
+{
+    return cancel_requested;
+}
+
+// The planner has released all borrowed input before this is called.
+static void discard_pending_task(void)
+{
+    if (task != TASK_ERROR) {
+        replay_cancel();
+    }
+    wire_discard_task_data();
+    records = NULL;
+    preset = NULL;
+    record_count = 0U;
+    staged_frames = 0U;
+    g_motion = (MotionReport){0};
+    cancel_requested = false;
+    __DMB();
+    task = TASK_IDLE;
+}
+
+void motion_task_cancel_pending(bool queued)
+{
+    const uint32_t irq_mask = __get_PRIMASK();
+    __disable_irq();
+    if (task == TASK_PLANNING) {
+        // Keep the buffer reserved until the foreground planner unwinds.
+        cancel_requested = true;
+    } else if (queued || task == TASK_RECEIVING || task == TASK_ERROR) {
+        discard_pending_task();
+    }
+    __set_PRIMASK(irq_mask);
+}
 
 // I²C 中断通过 wire_request() 分发命令；主循环只在提交成功后开始规划。
 MotionTaskState motion_task_state(void)
@@ -83,6 +120,11 @@ static void finish_planning(MotionStatus status)
     // 耗时的路径计算在临界区外完成。轨迹发布和状态更新一起提交。
     const uint32_t irq_mask = __get_PRIMASK();
     __disable_irq();
+    if (cancel_requested) {
+        discard_pending_task();
+        __set_PRIMASK(irq_mask);
+        return;
+    }
     if (status == MOTION_OK) {
         replay_publish(staged_frames);
         g_motion.frames = staged_frames;
@@ -106,13 +148,17 @@ void motion_task_service(MotionPoll poll)
         return;
     }
     __DMB();
+    if (cancel_requested) {
+        finish_planning(BAD_TASK_STATE);
+        return;
+    }
 
     ServoFrame *frames = replay_staging();
     if (staged_frames == 0U) {
         const MotionStatus status = hover_plan_poll(records, record_count, preset, frames,
                                                     REPLAY_FRAME_LIMIT, &staged_frames,
                                                     &staged_strokes, poll);
-        if (status != MOTION_OK) {
+        if (status != MOTION_OK || cancel_requested) {
             finish_planning(status);
             return;
         }

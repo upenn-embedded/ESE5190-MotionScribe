@@ -38,8 +38,8 @@ target_link_libraries(kinematics_test PRIVATE v4_model)
 add_executable(trajectory_test trajectory_test.c)
 target_link_libraries(trajectory_test PRIVATE v4_planner)
 
-add_executable(protocol_test protocol_test.c ../../app/motion_task.c "${RAY_CORE}/Src/i2c_protocol.c")
-target_include_directories(protocol_test PRIVATE mocks)
+add_executable(protocol_test protocol_test.c ../../app/motion_task.c ../../app/wire_task_data.c)
+target_include_directories(protocol_test PRIVATE mocks "${RAY_CORE}/Src")
 target_link_libraries(protocol_test PRIVATE v4_planner)
 
 add_executable(replay_test replay_test.c ../../app/replay.c)

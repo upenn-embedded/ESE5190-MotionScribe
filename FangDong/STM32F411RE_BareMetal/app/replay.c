@@ -1,6 +1,7 @@
 #include "replay.h"
 #include "board.h"
 #include "hover_plan.h"
+#include "motion_task.h"
 #include "stm32f411xe.h"
 
 typedef enum {
@@ -119,12 +120,14 @@ void replay_service(void)
     if (button_just_pressed(now)) {
         switch (g_replay.state) {
         case REPLAY_UNARMED:
-        case REPLAY_SETTLING:
-        case REPLAY_READY:
-            // 开机、回位等待或空闲时，B1 重新发初始姿态指令，保留已排队的任务。
+            motion_task_cancel_pending(false);
             request_home();
             break;
         case REPLAY_HOMING:
+        case REPLAY_SETTLING:
+        case REPLAY_READY:
+            // Home 已命令。清理尚未开始的任务，避免重发 Home。
+            motion_task_cancel_pending(g_replay.count != 0U);
             break;
         case REPLAY_WRITING:
             abort_and_return();

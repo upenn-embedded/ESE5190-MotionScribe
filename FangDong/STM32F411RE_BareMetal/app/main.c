@@ -4,10 +4,11 @@
 #include "replay.h"
 #include "servo_pwm.h"
 
-static void service_board_io(void)
+static bool service_board_io(void)
 {
     replay_service();
     i2c_target_service();
+    return !motion_task_cancel_requested();
 }
 
 int main(void)

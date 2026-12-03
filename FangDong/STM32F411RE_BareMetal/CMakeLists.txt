@@ -149,11 +149,11 @@ if(BUILD_MOTIONSCRIBE_APP)
         target_compile_definitions(motionscribe_hover PRIVATE MOTIONSCRIBE_EXTENDED_WORK_LIMITS)
     endif()
     target_sources(motionscribe_hover PRIVATE
-        "${RAY_CORE}/Src/i2c_protocol.c"
+        app/wire_task_data.c
         "${RAY_CORE}/Src/path_planner.c"
         "${RAY_CORE}/Src/kinematics.c"
         "${RAY_CORE}/Src/preset_library.c")
-    target_include_directories(motionscribe_hover PRIVATE "${RAY_CORE}/Inc")
+    target_include_directories(motionscribe_hover PRIVATE "${RAY_CORE}/Inc" "${RAY_CORE}/Src")
     target_link_libraries(motionscribe_hover PRIVATE m)
     if(MOTIONSCRIBE_V4_1472_GEOMETRY)
         target_compile_definitions(motionscribe_hover PRIVATE MOTIONSCRIBE_V4_1472_GEOMETRY)

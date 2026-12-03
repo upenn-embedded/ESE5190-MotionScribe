@@ -11,7 +11,7 @@ MotionStatus hover_home_frame(ServoFrame frame);
 // frames 为 NULL 时仅检查可达性、工作限位和所需帧数，不写回放缓冲区。
 MotionStatus hover_return_plan(const ServoFrame current, ServoFrame *frames,
                                unsigned capacity, unsigned *frame_count);
-// Poll 只维护外围状态，不得再次进入规划。检查不会写回放缓冲区。
+// Poll 维护外围状态，取消时返回 false，不得重入规划。检查不写回放缓冲区。
 MotionStatus hover_return_check(const ServoFrame current, unsigned capacity, MotionPoll poll);
 MotionStatus hover_plan_poll(const StrokeRecord *records, size_t record_count,
                              const PresetData *preset, ServoFrame *frames, unsigned capacity,

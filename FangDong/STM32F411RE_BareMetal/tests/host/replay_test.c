@@ -12,13 +12,21 @@
 static uint32_t now_ms;
 static bool pressed, led, fail_return;
 static bool pwm_tick = true;
-static unsigned writes, returns;
+static unsigned writes, returns, cancel_presses;
 static uint16_t last_pulse, last_wrist;
 
 uint32_t board_millis(void) { return now_ms; }
 bool board_button_pressed(void) { return pressed; }
 void board_set_led(bool on) { led = on; }
 bool servo_pwm_take_frame_tick(void) { return pwm_tick; }
+
+void motion_task_cancel_pending(bool queued)
+{
+    ++cancel_presses;
+    if (queued) {
+        replay_cancel();
+    }
+}
 
 void servo_pwm_set_pose(const uint16_t pulse[ARM_JOINTS], uint16_t wrist)
 {
@@ -107,23 +115,22 @@ static void check_home_again(void)
 
     at(200U, true);
     at(226U, true);
-    assert(writes == 2U && last_pulse == 1472U);
+    assert(writes == 1U && last_pulse == 1472U && cancel_presses == 2U);
     at(250U, false);
     at(276U, false);
     at(827U, false);
-    assert(writes == 2U);
+    assert(writes == 1U);
 
     at(850U, true);
-    at(876U, true);
-    assert(writes == 3U && last_pulse == 1472U);
+    pwm_tick = false;
     queue(3U);
+    at(876U, true);
+    pwm_tick = true;
+    assert(writes == 1U && last_pulse == 1472U && cancel_presses == 3U);
+    queue(3U); /* The cancelled frame buffer is available to a new task. */
     at(900U, false);
-    at(926U, false);
-    at(1499U, false);
-    assert(writes == 3U);
-    at(1500U, false);
-    assert(writes == 4U && last_pulse == 1500U);
-    puts("Passed repeated B1 while settling or ready, followed by automatic playback.");
+    assert(writes == 2U && last_pulse == 1500U);
+    puts("Passed repeated B1 at Home, queued cancellation and next playback.");
 }
 
 static void check_return_failure(void)
@@ -189,14 +196,22 @@ int main(int argc, char **argv)
     at(1380U, true);
     at(1406U, true);
     assert(returns == 1U && last_pulse == 1480U && !replay_reserve());
+    pwm_tick = false;
     at(1426U, true);
-    at(1446U, true);
-    at(1470U, false);
-    at(1496U, false);
-    at(2047U, false);
+    at(1446U, false);
+    at(1472U, false);
+    at(1490U, true);
+    at(1516U, true);
+    assert(returns == 1U && last_pulse == 1480U && cancel_presses == 1U);
+    pwm_tick = true;
+    at(1536U, true);
+    at(1556U, true);
+    at(1576U, false);
+    at(1602U, false);
+    at(2156U, false);
 
     queue(3U);
-    at(2067U, false);
+    at(2176U, false);
     assert(last_pulse == 1500U && returns == 1U);
     puts("Passed Home without data, automatic start, completion, abort and next job.");
     return 0;
