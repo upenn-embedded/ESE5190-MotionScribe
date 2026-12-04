@@ -101,7 +101,7 @@ static void abort_and_return(void)
     for (unsigned joint = 0U; joint < SERVO_AXES; ++joint) {
         current[joint] = frames[g_replay.frame][joint];
     }
-    replay_cancel();
+    motion_task_cancel_pending(true);
     g_replay.frame = 0U;
     __set_PRIMASK(irq_mask);
 

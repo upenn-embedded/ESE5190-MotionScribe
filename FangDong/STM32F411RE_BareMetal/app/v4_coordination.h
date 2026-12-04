@@ -43,9 +43,13 @@ float v4_path_rigid_clearance(const V4PathModel *model, const ServoFrame pulse);
 float v4_path_spring_compression(const V4PathModel *model, const ServoFrame pulse);
 bool v4_path_segment_clear(const V4PathModel *model, const ServoFrame from, const ServoFrame to);
 bool v4_path_frame_load_valid(const V4PathModel *model, const ServoFrame pulse);
+bool v4_path_segment_above_paper(const V4PathModel *model, const ServoFrame from,
+                                const ServoFrame to);
 bool v4_path_spring_limit_configured(void);
 MotionStatus v4_path_solve(const V4PathModel *model, Tip tip, const ServoFrame previous,
                            V4Move move, ServoFrame pulse);
+MotionStatus v4_path_solve_draw(const V4PathModel *model, Tip tip, const ServoFrame previous,
+                                const ServoFrame max_step, float roll_weight, ServoFrame pulse);
 MotionStatus v4_path_solve_roll(const V4PathModel *model, Tip tip, float roll, ServoFrame pulse);
 
 #endif

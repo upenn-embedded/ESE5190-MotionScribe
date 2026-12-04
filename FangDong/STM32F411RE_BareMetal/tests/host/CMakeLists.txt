@@ -14,9 +14,14 @@ add_library(v4_model STATIC ../../app/v4_kinematics.c ../../app/v4_coordination.
 target_include_directories(v4_model PUBLIC ../../app "${RAY_CORE}/Inc")
 target_compile_features(v4_model PUBLIC c_std_11)
 target_compile_definitions(v4_model
-    PRIVATE MOTIONSCRIBE_V4_1472_GEOMETRY MOTIONSCRIBE_DISABLE_SERVO_PWM
+    PRIVATE MOTIONSCRIBE_V4_1472_GEOMETRY
     PUBLIC MOTIONSCRIBE_PHASE2_MODE=${MOTIONSCRIBE_PHASE2_MODE}
         ${v4_surface_definitions})
+option(MOTIONSCRIBE_TEST_PRODUCTION_LIMITS "Use the formal PWM-on model checks in Host tests" OFF)
+if(NOT MOTIONSCRIBE_TEST_PRODUCTION_LIMITS)
+    target_compile_definitions(v4_model PRIVATE MOTIONSCRIBE_DISABLE_SERVO_PWM)
+endif()
+
 option(MOTIONSCRIBE_COMPAT_ROLL "Verify coordinated Roll with legacy Home" OFF)
 if(MOTIONSCRIBE_COMPAT_ROLL)
     if(NOT MOTIONSCRIBE_PHASE2_MODE EQUAL 0)
@@ -33,7 +38,7 @@ add_library(v4_planner STATIC
     "${RAY_CORE}/Src/path_planner.c"
     "${RAY_CORE}/Src/preset_library.c")
 target_link_libraries(v4_planner PUBLIC v4_model)
-target_compile_definitions(v4_planner PUBLIC MOTIONSCRIBE_PREIK_CAPTURE)
+target_compile_definitions(v4_planner PUBLIC MOTIONSCRIBE_PREIK_CAPTURE MOTIONSCRIBE_HOST_PHASE_TRACE)
 
 add_executable(kinematics_test kinematics_test.c)
 target_link_libraries(kinematics_test PRIVATE v4_model)

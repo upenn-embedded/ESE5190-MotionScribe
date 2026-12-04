@@ -1,19 +1,33 @@
 #include "motion_task.h"
 #include "hover_plan.h"
+#include "board.h"
 #include "motion_board.h"
 #include "replay.h"
 #include "wire_task_data.h"
 #include "stm32f411xe.h"
-#include <string.h>
 
 volatile MotionReport g_motion;
 static volatile MotionStatus g_last_planning_error;
+/* Board-clock markers for start-to-publication diagnostics, in milliseconds. */
+static volatile struct {
+    uint32_t received_begin, planning_begin, frames_ready, finished;
+    unsigned published_frames;
+} g_motion_timing;
+
+static void begin_timing(void)
+{
+    g_motion_timing.received_begin = board_millis();
+    g_motion_timing.planning_begin = 0U;
+    g_motion_timing.frames_ready = 0U;
+    g_motion_timing.finished = 0U;
+    g_motion_timing.published_frames = 0U;
+}
 // task 是通信侧的接收/规划状态。机械臂的执行状态由 replay.c 管理。
 static volatile MotionTaskState task;
 static const StrokeRecord *records;
 static const PresetData *preset;
 static size_t record_count;
-static unsigned staged_frames, staged_strokes, checked_frames;
+static unsigned staged_frames, staged_strokes;
 static bool cancel_requested;
 
 bool motion_task_cancel_requested(void)
@@ -68,6 +82,7 @@ MotionStatus motion_command(MotionCommand command, uint8_t id, const StrokeRecor
         records = NULL;
         preset = NULL;
         record_count = count;
+        begin_timing();
         g_motion = (MotionReport){.records = count};
         task = TASK_RECEIVING;
         return MOTION_OK;
@@ -78,6 +93,7 @@ MotionStatus motion_command(MotionCommand command, uint8_t id, const StrokeRecor
         // 先交接完整输入，再发布 TASK_PLANNING。规划结束前协议层不能覆写它。
         records = input;
         __DMB();
+        g_motion_timing.planning_begin = board_millis();
         task = TASK_PLANNING;
         return MOTION_OK;
     case HANDWRITE_CANCEL:
@@ -106,8 +122,10 @@ MotionStatus motion_command(MotionCommand command, uint8_t id, const StrokeRecor
         records = NULL;
         preset = selected;
         record_count = selected->total;
+        begin_timing();
         g_motion = (MotionReport){.records = selected->total};
         __DMB();
+        g_motion_timing.planning_begin = board_millis();
         task = TASK_PLANNING;
         return MOTION_OK;
     }
@@ -127,6 +145,7 @@ static void finish_planning(MotionStatus status)
     }
     if (status == MOTION_OK) {
         replay_publish(staged_frames);
+        g_motion_timing.published_frames = staged_frames;
         g_motion.frames = staged_frames;
         g_motion.strokes = staged_strokes;
     } else {
@@ -137,6 +156,7 @@ static void finish_planning(MotionStatus status)
     staged_frames = 0U;
     g_motion.status = status;
     g_motion.done = 1U;
+    g_motion_timing.finished = board_millis();
     __DMB();
     task = status == MOTION_OK ? TASK_COMPLETED : TASK_ERROR;
     __set_PRIMASK(irq_mask);
@@ -154,31 +174,12 @@ void motion_task_service(MotionPoll poll)
     }
 
     ServoFrame *frames = replay_staging();
-    if (staged_frames == 0U) {
-        const MotionStatus status = hover_plan_poll(records, record_count, preset, frames,
-                                                    REPLAY_FRAME_LIMIT, &staged_frames,
-                                                    &staged_strokes, poll);
-        if (status != MOTION_OK || cancel_requested) {
-            finish_planning(status);
-            return;
-        }
-        checked_frames = 0U;
+    const MotionStatus status = hover_plan_poll(records, record_count, preset, frames,
+                                                REPLAY_FRAME_LIMIT, &staged_frames,
+                                                &staged_strokes, poll);
+    if (status == MOTION_OK) {
+        g_motion_timing.frames_ready = board_millis();
     }
-
-    // 按批检查每个可能的中止起点，期间保留缓冲区所有权，让前台继续处理 B1 和 I²C。
-    for (unsigned i = 0U; i < 8U && checked_frames < staged_frames; ++i, ++checked_frames) {
-        const unsigned frame = checked_frames;
-        if (frame != 0U && memcmp(frames[frame], frames[frame - 1U], sizeof(ServoFrame)) == 0) {
-            continue;
-        }
-        const MotionStatus status = hover_return_check(frames[frame], REPLAY_FRAME_LIMIT, poll);
-        if (status != MOTION_OK) {
-            finish_planning(status);
-            return;
-        }
-    }
-
-    if (checked_frames == staged_frames) {
-        finish_planning(MOTION_OK);
-    }
+    // B1 plans one return from the last commanded frame when pressed.
+    finish_planning(status);
 }

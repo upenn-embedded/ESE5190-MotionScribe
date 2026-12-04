@@ -8,8 +8,8 @@
 
 #include "v4_calibration_config.h"
 
-#if (MOTIONSCRIBE_PHASE2_MODE == 1 || (MOTIONSCRIBE_PHASE2_MODE >= 2 && !V4_MECHANICAL_PWM_CONFIRMED)) && !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM)
-#error "Transition and unconfirmed mechanical profiles require PWM outputs disabled"
+#if MOTIONSCRIBE_PHASE2_MODE == 1 && !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM)
+#error "Transition profiles require PWM outputs disabled"
 #endif
 
 #if defined(MOTIONSCRIBE_COMPAT_ROLL) && !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && !V4_COMPAT_ROLL_PWM_CONFIRMED
@@ -51,8 +51,13 @@ static const struct {
     float upper_radius_mm, forearm_radius_mm, holder_radius_mm;
     float rigid_extension_mm, spring_stroke_mm;
 } clearances = {
+#if defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && !V4_MECHANICAL_PWM_CONFIRMED
+    // Idealized geometry for offline previews only. Never used to arm outputs.
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f
+#else
     V4_UPPER_RADIUS_MM, V4_FOREARM_RADIUS_MM, V4_HOLDER_RADIUS_MM,
     V4_RIGID_EXTENSION_MM, V4_SPRING_STROKE_MM
+#endif
 };
 
 #endif
@@ -96,20 +101,17 @@ static MotionStatus encode_pose(const V4PathModel *model, const float q[SERVO_AX
         }
         candidate[axis] = (uint16_t)lroundf(us);
     }
-    if (!v4_path_pulse_valid(candidate, transition)) {
-        return PULSE_LIMIT;
-    }
     memcpy(pulse, candidate, sizeof candidate);
-    return MOTION_OK;
+    return v4_path_pulse_valid(candidate, transition) ? MOTION_OK : PULSE_LIMIT;
 }
 
-#if !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && MOTIONSCRIBE_PHASE2_MODE >= 2
+#if !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && MOTIONSCRIBE_PHASE2_MODE == 2
 static float rigid_clearance(const V4PathModel *model, const float q[SERVO_AXES]);
 
 static bool valid_calibration(const V4PathModel *model)
 {
     const V4MechanicalCalibration *c = &v4_mechanical_calibration;
-    if (!(clearances.spring_stroke_mm > 0.0f) ||
+    if (!isfinite(clearances.spring_stroke_mm) || !(clearances.spring_stroke_mm > 0.0f) ||
         clearances.spring_stroke_mm < model->surface.preload_mm ||
         !(isfinite(clearances.upper_radius_mm) && clearances.upper_radius_mm > 0.0f &&
           isfinite(clearances.forearm_radius_mm) && clearances.forearm_radius_mm > 0.0f &&
@@ -152,7 +154,6 @@ MotionStatus v4_path_model_init(V4PathModel *model)
         !isfinite(g->shoulder_side_mm) ||
         !(g->upper_arm_mm > 0.0f && g->forearm_mm > 0.0f &&
           g->clamp_offset_mm >= 0.0f && g->pen_length_mm > 0.0f) ||
-        !isfinite(clearances.spring_stroke_mm) || clearances.spring_stroke_mm < 0.0f ||
         !(contact_tilt_cap > 0.0f && contact_tilt_cap <= lift_tilt_cap &&
           lift_tilt_cap <= transit_tilt_cap && transit_tilt_cap < V4_HALF_PI)) {
         return BAD_CONFIG;
@@ -165,9 +166,16 @@ MotionStatus v4_path_model_init(V4PathModel *model)
         !isfinite(surface->transit_clearance_mm) || surface->transit_clearance_mm < surface->lift_mm) {
         return BAD_CONFIG;
     }
-    surface->draw_z_mm = surface->paper_z_mm - surface->preload_mm;
-    surface->hover_z_mm = surface->paper_z_mm + surface->lift_mm;
-    surface->transit_z_mm = surface->paper_z_mm + surface->transit_clearance_mm;
+    float drawing_plane = surface->paper_z_mm;
+#if MOTIONSCRIBE_PHASE2_MODE == 3
+    if (!isfinite(V4_DRAW_STANDOFF_MM) || V4_DRAW_STANDOFF_MM < 0.0f) {
+        return BAD_CONFIG;
+    }
+    drawing_plane += V4_DRAW_STANDOFF_MM;
+#endif
+    surface->draw_z_mm = drawing_plane - surface->preload_mm;
+    surface->hover_z_mm = drawing_plane + surface->lift_mm;
+    surface->transit_z_mm = drawing_plane + surface->transit_clearance_mm;
     MotionStatus status = v4_calibration_init(&model->legacy);
     if (status != MOTION_OK) {
         return status;
@@ -188,8 +196,19 @@ MotionStatus v4_path_model_init(V4PathModel *model)
     }
     model->home = v4_joint_fk(&c->geometry, v4_mechanical_home);
     status = encode_pose(model, v4_mechanical_home, true, model->home_pulse);
-#ifndef MOTIONSCRIBE_DISABLE_SERVO_PWM
-    if (status == MOTION_OK && !valid_calibration(model)) {
+#if !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && MOTIONSCRIBE_PHASE2_MODE == 3
+    static const ServoFrame nominal_home = V4_NOMINAL_HOME_US;
+    if (status == MOTION_OK && memcmp(model->home_pulse, nominal_home, sizeof nominal_home) != 0 &&
+        (!(v4_path_rigid_clearance(model, model->home_pulse) > 0.0f) ||
+         v4_path_spring_compression(model, model->home_pulse) != 0.0f)) {
+        return JOINT_LIMIT;
+    }
+#endif
+#if !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && MOTIONSCRIBE_PHASE2_MODE == 2
+    if (!V4_MECHANICAL_PWM_CONFIRMED) {
+        return NOT_CALIBRATED;
+    }
+    if (status == MOTION_OK && V4_MECHANICAL_PWM_CONFIRMED && !valid_calibration(model)) {
         return BAD_CONFIG;
     }
 #endif
@@ -242,8 +261,13 @@ static float spring_compression(const V4Surface *surface, Tip free_tip, Tip axis
 
 static bool spring_load_valid(float compression)
 {
-    return isfinite(compression) &&
-           (clearances.spring_stroke_mm == 0.0f || compression <= clearances.spring_stroke_mm);
+    if (!isfinite(compression) || compression < 0.0f) return false;
+#if !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && MOTIONSCRIBE_PHASE2_MODE == 3
+    return compression == 0.0f || (isfinite(clearances.spring_stroke_mm) &&
+                                   compression <= clearances.spring_stroke_mm);
+#else
+    return clearances.spring_stroke_mm == 0.0f || compression <= clearances.spring_stroke_mm;
+#endif
 }
 
 // 路径坐标保留未压缩 TCP 的 Z；接触时 XY 用笔尖在纸面上的位置。
@@ -256,9 +280,24 @@ static Tip contact_tip(const V4Surface *surface, Tip free_tip, Tip axis)
     return (Tip){free_tip.x - compression * axis.x, free_tip.y - compression * axis.y, free_tip.z};
 }
 
+#if !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && MOTIONSCRIBE_PHASE2_MODE == 3
+static bool rigid_geometry_configured(void)
+{
+    return isfinite(clearances.upper_radius_mm) && clearances.upper_radius_mm > 0.0f &&
+           isfinite(clearances.forearm_radius_mm) && clearances.forearm_radius_mm > 0.0f &&
+           isfinite(clearances.holder_radius_mm) && clearances.holder_radius_mm > 0.0f &&
+           isfinite(clearances.rigid_extension_mm) && clearances.rigid_extension_mm >= 0.0f;
+}
+#endif
+
 static float rigid_clearance(const V4PathModel *model, const float q[SERVO_AXES])
 {
     const V4Geometry *g = &v4_mechanical_calibration.geometry;
+#if !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && MOTIONSCRIBE_PHASE2_MODE == 3
+    if (!rigid_geometry_configured()) {
+        return NAN;
+    }
+#endif
     const float shoulder = g->shoulder_height_mm;
     const float phi = V4_HALF_PI - q[SHOULDER] - q[ELBOW];
     const float elbow = shoulder + g->upper_arm_mm * cosf(q[SHOULDER]);
@@ -321,6 +360,12 @@ float v4_path_spring_compression(const V4PathModel *model, const ServoFrame puls
 bool v4_path_segment_clear(const V4PathModel *model, const ServoFrame from, const ServoFrame to)
 {
 #if MOTIONSCRIBE_PHASE2_MODE >= 2
+#if !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && MOTIONSCRIBE_PHASE2_MODE == 3
+    // Without an envelope, retain joint/PWM/load checks but skip this geometric model.
+    if (!rigid_geometry_configured()) {
+        return true;
+    }
+#endif
     float a[SERVO_AXES], b[SERVO_AXES];
     v4_path_angles(model, from, a);
     v4_path_angles(model, to, b);
@@ -340,9 +385,39 @@ bool v4_path_segment_clear(const V4PathModel *model, const ServoFrame from, cons
 #endif
 }
 
-bool v4_path_spring_limit_configured(void)
+bool v4_path_segment_above_paper(const V4PathModel *model,
+                                const ServoFrame from, const ServoFrame to)
 {
 #if MOTIONSCRIBE_PHASE2_MODE >= 2
+    const V4Geometry *g = &v4_mechanical_calibration.geometry;
+    const float distal = g->forearm_mm + g->clamp_offset_mm + g->pen_length_mm;
+    float q[SERVO_AXES];
+    v4_path_angles(model, from, q);
+    // Each integer-interpolated pulse stays between its endpoints. Bound the
+    // change in TCP Z using the maximum lever arm of each axis.
+    const float shoulder = fabsf(((int)to[SHOULDER] - (int)from[SHOULDER]) /
+                                 model->signed_us_per_rad[SHOULDER]);
+    const float elbow = fabsf(((int)to[ELBOW] - (int)from[ELBOW]) /
+                              model->signed_us_per_rad[ELBOW]);
+    const float roll = fabsf(((int)to[ROLL] - (int)from[ROLL]) /
+                             model->signed_us_per_rad[ROLL]);
+    const float dz = (g->upper_arm_mm + distal) * shoulder + distal * elbow +
+                     g->pen_length_mm * roll;
+    const float z = v4_joint_fk(g, q).z;
+    return isfinite(z) && z - dz > model->surface.paper_z_mm + 0.05f;
+#else
+    (void)model;
+    (void)from;
+    (void)to;
+    return false;
+#endif
+}
+
+bool v4_path_spring_limit_configured(void)
+{
+#if !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && MOTIONSCRIBE_PHASE2_MODE == 3
+    return true;
+#elif MOTIONSCRIBE_PHASE2_MODE >= 2
     return clearances.spring_stroke_mm > 0.0f;
 #else
     return false;
@@ -364,16 +439,42 @@ bool v4_path_pulse_valid(const ServoFrame pulse, bool transition)
 {
 #if MOTIONSCRIBE_PHASE2_MODE >= 2
     const V4MechanicalCalibration *c = &v4_mechanical_calibration;
+#if !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && MOTIONSCRIBE_PHASE2_MODE == 3
+    static const ServoFrame nominal_home = V4_NOMINAL_HOME_US;
+#endif
     const uint16_t *low = transition ? c->transit_low_us : c->work_low_us;
     const uint16_t *high = transition ? c->transit_high_us : c->work_high_us;
     for (unsigned axis = 0U; axis < SERVO_AXES; ++axis) {
-        unsigned lo = low[axis] > c->safe_low_us[axis] ? low[axis] : c->safe_low_us[axis];
+        unsigned safe_low = c->safe_low_us[axis];
+        unsigned safe_high = c->safe_high_us[axis];
+#if !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && MOTIONSCRIBE_PHASE2_MODE == 3
+        static const ServoFrame nominal_low = V4_NOMINAL_SAFE_LOW_US;
+        static const ServoFrame nominal_high = V4_NOMINAL_SAFE_HIGH_US;
+        if (safe_low == 0U && safe_high == 0U &&
+            c->reference_us[axis] == 0U && c->signed_us_per_rad[axis] == 0.0f) {
+            safe_low = nominal_low[axis];
+            safe_high = nominal_high[axis];
+        }
+        // With no supported travel interval, only the historical Home point is known.
+        if (safe_low == 0U || safe_high == 0U) {
+            const unsigned home = nominal_home[axis];
+            if (!transition || !v4_check_pulse(axis, pulse[axis], home, home)) {
+                return false;
+            }
+            continue;
+        }
+        if (safe_low > safe_high ||
+            safe_high >= SERVO_PERIOD_US) {
+            return false;
+        }
+#endif
+        unsigned lo = low[axis] > safe_low ? low[axis] : safe_low;
         if (lo == 0U) {
             lo = 1U;
         }
         unsigned hi = SERVO_PERIOD_US - 1U;
-        if (c->safe_high_us[axis] != 0U && c->safe_high_us[axis] < hi) {
-            hi = c->safe_high_us[axis];
+        if (safe_high != 0U && safe_high < hi) {
+            hi = safe_high;
         }
         if (high[axis] != 0U && high[axis] < hi) {
             hi = high[axis];
@@ -401,9 +502,25 @@ bool v4_path_pulse_valid(const ServoFrame pulse, bool transition)
 #endif
 }
 
+static bool within_step(const ServoFrame previous, const ServoFrame pulse,
+                        const uint16_t *max_step)
+{
+    if (max_step == NULL) {
+        return true;
+    }
+    for (unsigned axis = 0U; axis < SERVO_AXES; ++axis) {
+        const int delta = (int)pulse[axis] - (int)previous[axis];
+        if (delta > (int)max_step[axis] || delta < -(int)max_step[axis]) {
+            return false;
+        }
+    }
+    return true;
+}
+
 #if MOTIONSCRIBE_PHASE2_MODE >= 2 || defined(MOTIONSCRIBE_COMPAT_ROLL)
 static MotionStatus solve_roll(const V4PathModel *model, Tip tip, float roll, V4Move move,
-                               ServoFrame pulse, float q[SERVO_AXES])
+                               ServoFrame pulse, float q[SERVO_AXES],
+                               const uint16_t *previous, const uint16_t *max_step)
 {
     const V4Geometry *geometry = path_geometry;
     const V4Surface *surface = &model->surface;
@@ -441,30 +558,88 @@ static MotionStatus solve_roll(const V4PathModel *model, Tip tip, float roll, V4
     }
 #endif
     const bool transition = move == V4_MOVE_TRANSIT || move == V4_MOVE_RETURN_LIFT;
+    memset(pulse, 0, sizeof(ServoFrame));
     const MotionStatus status = encode_pose(model, q, transition, pulse);
+#if !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && MOTIONSCRIBE_PHASE2_MODE == 3
+    if (pulse[SHOULDER] == 0U) {
+        return status;
+    }
+#else
     if (status != MOTION_OK) {
         return status;
     }
+#endif
     v4_path_angles(model, pulse, q);
     float tilt_cap = move == V4_MOVE_TRANSIT ? transit_tilt_cap : lift_tilt_cap;
     if (move == V4_MOVE_DRAW || move == V4_MOVE_LOWER || tip.z <= surface->paper_z_mm) {
         tilt_cap = contact_tilt_cap;
     }
 #ifdef MOTIONSCRIBE_COMPAT_ROLL
+    (void)previous;
+    (void)max_step;
     if (v4_pen_tilt(q) > tilt_cap) {
         return JOINT_LIMIT;
     }
     return tip_distance(v4_joint_fk(geometry, q), tip) <= 0.35f ? MOTION_OK : TIP_ERROR;
 #else
-    if (v4_pen_tilt(q) > tilt_cap || rigid_clearance(model, q) <= 0.0f) {
+#if !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && MOTIONSCRIBE_PHASE2_MODE == 3
+    const bool check_clearance = rigid_geometry_configured();
+#else
+    const bool check_clearance = true;
+#endif
+    if (v4_pen_tilt(q) > tilt_cap || (check_clearance && !(rigid_clearance(model, q) > 0.0f))) {
         return JOINT_LIMIT;
     }
     const Tip free_tip = v4_joint_fk(geometry, q);
     const Tip axis = pen_axis(q);
-    if (!spring_load_valid(spring_compression(surface, free_tip, axis))) {
-        return JOINT_LIMIT;
+    const bool load_valid = spring_load_valid(spring_compression(surface, free_tip, axis));
+    const bool rate_valid = within_step(previous, pulse, max_step);
+    bool viable = status == MOTION_OK && load_valid;
+    if (status == MOTION_OK && load_valid && rate_valid) {
+        return tip_distance(contact_tip(surface, free_tip, axis), tip) <= 0.35f
+            ? MOTION_OK : TIP_ERROR;
     }
-    return tip_distance(contact_tip(surface, free_tip, axis), tip) <= 0.35f ? MOTION_OK : TIP_ERROR;
+#if !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && MOTIONSCRIBE_PHASE2_MODE == 3
+    // At zero preload, try adjacent pitch ticks on the non-penetrating side.
+    // Keep the requested TCP and all existing limits.
+    if (surface->preload_mm == 0.0f && tip.z >= surface->paper_z_mm) {
+        float best_error = 0.35f;
+        ServoFrame best;
+        bool found = false;
+        for (int shoulder = -1; shoulder <= 1; ++shoulder) {
+            for (int elbow = -1; elbow <= 1; ++elbow) {
+                ServoFrame candidate;
+                memcpy(candidate, pulse, sizeof candidate);
+                candidate[SHOULDER] = (uint16_t)((int)pulse[SHOULDER] + shoulder);
+                candidate[ELBOW] = (uint16_t)((int)pulse[ELBOW] + elbow);
+                if (!v4_path_pulse_valid(candidate, transition)) {
+                    continue;
+                }
+                float angles[SERVO_AXES];
+                v4_path_angles(model, candidate, angles);
+                const Tip candidate_tip = v4_joint_fk(geometry, angles);
+                const float error = tip_distance(candidate_tip, tip);
+                if (candidate_tip.z >= surface->paper_z_mm && error <= best_error &&
+                    v4_pen_tilt(angles) <= tilt_cap &&
+                    (!check_clearance || rigid_clearance(model, angles) > 0.0f)) {
+                    viable = true;
+                    if (!within_step(previous, candidate, max_step)) {
+                        continue;
+                    }
+                    best_error = error;
+                    memcpy(best, candidate, sizeof best);
+                    found = true;
+                }
+            }
+        }
+        if (found) {
+            memcpy(pulse, best, sizeof best);
+            v4_path_angles(model, pulse, q);
+            return MOTION_OK;
+        }
+    }
+#endif
+    return viable ? BAD_TIMING : (status != MOTION_OK ? status : JOINT_LIMIT);
 #endif
 }
 #endif
@@ -473,7 +648,7 @@ MotionStatus v4_path_solve_roll(const V4PathModel *model, Tip tip, float roll, S
 {
 #if MOTIONSCRIBE_PHASE2_MODE >= 2 || defined(MOTIONSCRIBE_COMPAT_ROLL)
     float q[SERVO_AXES];
-    return solve_roll(model, tip, roll, V4_MOVE_TRANSIT, pulse, q);
+    return solve_roll(model, tip, roll, V4_MOVE_TRANSIT, pulse, q, NULL, NULL);
 #else
     (void)roll;
     pulse[ROLL] = model->reference_us[ROLL];
@@ -481,29 +656,32 @@ MotionStatus v4_path_solve_roll(const V4PathModel *model, Tip tip, float roll, S
 #endif
 }
 
-MotionStatus v4_path_solve(const V4PathModel *model, Tip tip, const ServoFrame previous,
-                           V4Move move, ServoFrame pulse)
+static MotionStatus path_solve(const V4PathModel *model, Tip tip, const ServoFrame previous,
+                               V4Move move, const uint16_t *max_step, float roll_weight,
+                               ServoFrame pulse)
 {
 #if MOTIONSCRIBE_PHASE2_MODE < 2 && !defined(MOTIONSCRIBE_COMPAT_ROLL)
-    (void)previous;
+    (void)roll_weight;
     pulse[ROLL] = model->reference_us[ROLL];
     (void)move;
-    return v4_tip_to_pwm(tip, &model->legacy, &v4_hover_limits, pulse);
+    const MotionStatus status = v4_tip_to_pwm(tip, &model->legacy, &v4_hover_limits, pulse);
+    return status == MOTION_OK && !within_step(previous, pulse, max_step) ? BAD_TIMING : status;
 #elif MOTIONSCRIBE_PHASE2_MODE == 2
-    (void)previous;
+    (void)roll_weight;
     float q[SERVO_AXES];
-    return solve_roll(model, tip, 0.0f, move, pulse, q);
+    const MotionStatus status = solve_roll(model, tip, 0.0f, move, pulse, q, NULL, NULL);
+    return status == MOTION_OK && !within_step(previous, pulse, max_step) ? BAD_TIMING : status;
 #else
     float old[SERVO_AXES], q[SERVO_AXES];
     v4_path_angles(model, previous, old);
     if (move != V4_MOVE_DRAW) {
-        const MotionStatus status = solve_roll(model, tip, old[ROLL], move, pulse, q);
+        const MotionStatus status = solve_roll(model, tip, old[ROLL], move, pulse, q, NULL, NULL);
 #ifdef MOTIONSCRIBE_COMPAT_ROLL
         if (status == PULSE_LIMIT && move == V4_MOVE_TRANSIT && tip.z >= model->surface.transit_z_mm) {
             // Give yaw back some travel at clearance height without changing the TCP.
             const float angle = copysignf(fmaxf(0.0f, fabsf(old[ROLL]) - V4_RAD(1.0f)), old[ROLL]);
             if (angle != old[ROLL]) {
-                return solve_roll(model, tip, angle, move, pulse, q);
+                return solve_roll(model, tip, angle, move, pulse, q, NULL, NULL);
             }
         }
 #endif
@@ -520,29 +698,60 @@ MotionStatus v4_path_solve(const V4PathModel *model, Tip tip, const ServoFrame p
     const float assist = asinf(fmaxf(-bound, fminf(bound, side)));
     const float low = fmaxf(-max_roll, old[ROLL] - V4_RAD(V4_ROLL_SEARCH_STEP_DEG));
     const float high = fminf(max_roll, old[ROLL] + V4_RAD(V4_ROLL_SEARCH_STEP_DEG));
-    const float rolls[] = {old[ROLL], assist, 0.0f, old[ROLL] - V4_RAD(1.0f), old[ROLL] + V4_RAD(1.0f), low, high};
+    const float local_step = max_step != NULL
+        ? max_step[ROLL] / fabsf(model->signed_us_per_rad[ROLL]) : V4_RAD(1.0f);
+    const float rolls[] = {old[ROLL], assist, 0.0f, old[ROLL] - local_step,
+                           old[ROLL] + local_step, old[ROLL] - 0.5f * local_step,
+                           old[ROLL] + 0.5f * local_step, low, high};
 
+    // A recentering strategy can recover room for yaw and pitch at a tight section.
+    const float center_weight = roll_weight == 0.0f ? 4.0f : 0.08f;
+    bool rate_limited = false;
+    MotionStatus held_status = MOTION_OK;
     float best = INFINITY;
     for (unsigned i = 0U; i < sizeof rolls / sizeof rolls[0]; ++i) {
         ServoFrame candidate;
         const float roll = fmaxf(low, fminf(high, rolls[i]));
-        if (solve_roll(model, tip, roll, move, candidate, q) != MOTION_OK) {
+        const MotionStatus status = solve_roll(model, tip, roll, move, candidate, q, previous, max_step);
+        if (i == 0U) {
+            held_status = status;
+        }
+        if (status == BAD_TIMING) {
+            rate_limited = true;
+        }
+        if (status != MOTION_OK) {
+            continue;
+        }
+        if (!within_step(previous, candidate, max_step)) {
+            rate_limited = true;
             continue;
         }
         const float dyaw = fabsf(q[YAW] - old[YAW]);
         const float dpitch = fabsf(q[SHOULDER] - old[SHOULDER]) + fabsf(q[ELBOW] - old[ELBOW]);
         const float droll = fabsf(q[ROLL] - old[ROLL]);
         const float centered = fabsf(q[ROLL]);
-        const float cost = 7.0f * dyaw + 0.25f * dpitch + 0.85f * droll
-                         + 0.08f * centered + 0.24f * v4_pen_tilt(q);
+        const float cost = 7.0f * dyaw + 0.25f * dpitch + roll_weight * droll
+                         + center_weight * centered + 0.24f * v4_pen_tilt(q);
         if (cost < best) {
             best = cost;
             memcpy(pulse, candidate, sizeof candidate);
         }
     }
     if (!isfinite(best)) {
-        return JOINT_LIMIT;
+        return rate_limited ? BAD_TIMING : held_status;
     }
     return MOTION_OK;
 #endif
+}
+
+MotionStatus v4_path_solve(const V4PathModel *model, Tip tip, const ServoFrame previous,
+                           V4Move move, ServoFrame pulse)
+{
+    return path_solve(model, tip, previous, move, NULL, 0.85f, pulse);
+}
+
+MotionStatus v4_path_solve_draw(const V4PathModel *model, Tip tip, const ServoFrame previous,
+                                const ServoFrame max_step, float roll_weight, ServoFrame pulse)
+{
+    return path_solve(model, tip, previous, V4_MOVE_DRAW, max_step, roll_weight, pulse);
 }

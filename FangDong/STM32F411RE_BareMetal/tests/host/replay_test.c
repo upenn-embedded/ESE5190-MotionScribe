@@ -202,7 +202,7 @@ int main(int argc, char **argv)
     at(1472U, false);
     at(1490U, true);
     at(1516U, true);
-    assert(returns == 1U && last_pulse == 1480U && cancel_presses == 1U);
+    assert(returns == 1U && last_pulse == 1480U && cancel_presses == 2U);
     pwm_tick = true;
     at(1536U, true);
     at(1556U, true);

@@ -20,7 +20,7 @@ The origin is the intersection of the S1 yaw axis and the tabletop. At zero yaw,
 
 The nominal shoulder height is 88 mm. Measure directly from the table to the S2 axis and confirm the forward and lateral offsets. Both offsets are zero in the current model.
 
-S1 is yaw. S2 pitches from vertical toward the front, and S3 is the relative elbow angle toward the front. S4 rolls about the forearm axis from S3 to S4. Mechanical Home is **(0°, 0°, 90°, 0°)**, with the upper arm vertical, the forearm horizontal, and the pen vertical. Its nominal tip position is **(118, 0, 80) mm**.
+S1 is yaw. S2 pitches from vertical toward the front, and S3 is the relative elbow angle toward the front. S4 rolls about the forearm axis from S3 to S4. The right-angle reference is **(0°, 0°, 90°, 0°)**, with the upper arm vertical, the forearm horizontal, and the pen vertical. Its nominal tip position is **(118, 0, 80) mm**. The configured Home uses the historical commanded posture expressed in the mechanical model, **(0°, 17.12°, 60.55°, 0°)**, with nominal TCP **(150, 0, 104) mm**. Current path ranges are in [Note.md](Note.md).
 
 For the nominal zero-offset shoulder, let `φ = π/2 − q2 − q3`, `H` be shoulder height, and `ρ = q4`. In the frame before S1 yaw:
 
@@ -35,7 +35,7 @@ Z = z
 
 S4 changes tip position and tool tilt. For a horizontal forearm, 10° of roll adds about 12.7 mm along the local lateral axis and raises the uncompressed tip about 1.1 mm. The solver compensates with S1–S3 and checks the resulting pen tilt. [FK and IK implementation](app/v4_kinematics.c) · [Pose selection and contact compensation](app/v4_coordination.c)
 
-Both profiles apply **0.124959 mm per input pixel** about the input bounds and center the path at **X = 149 mm**. Paper Z is independent of Home. The current nominal settings are paper **0 mm**, uncompressed drawing target **−1 mm**, pen-up **5 mm**, and transit **10 mm**. Drawing below the paper in the uncompressed model represents spring preload. For a tilted pen, spring compression is axial and the planner compensates the corresponding XY displacement. Confirm actual stroke and contact force before drawing.
+The formal four-axis build applies **0.124959 mm per input pixel** and centers the path at **(156, 0, 75) mm**. Paper, draw, hover, and transit heights are **75, 75, 80, and 85 mm**, with zero commanded preload. Confirm physical contact and clearance on the assembled arm.
 
 ## PWM references and physical calibration
 
@@ -58,19 +58,4 @@ Values are in µs. The old mapping used signs −, −, + for S1–S3 in its hor
 
 ## Preset verification
 
-The following frame counts come from the current host trajectory regression for coordinated roll with a 25° contact limit and the nominal paper setup. The regression checked a return from every replay frame. Handwriting and a custom square also passed. These are numerical checks with PWM disabled.
-
-| Preset | ID | Replay frames and checked return starts |
-|---|---:|---:|
-| HAPPY | 1 | 1,746 |
-| ANGRY | 2 | 2,110 |
-| THINKING | 3 | 1,944 |
-| NANO | 4 | 4,524 |
-| HARDWARE | 5 | 4,407 |
-| ROBOT | 7 | 4,409 |
-| UPENN | 8 | 3,751 |
-| YALE | 9 | 3,131 |
-| MIT | 10 | 2,740 |
-| **Total** | | **28,762** |
-
-MIT uses six strokes and 29 source points. Its modeled trace measured about 44.99 × 12.21 mm in the host regression. NANO uses 4,524 of the 5,000 available frames. These are numerical results, not physical writing validation; see the [verification summary](Note.md#f-当前验证结果) for build status and remaining hardware checks.
+The production-rule host regression passed nine preset paths, multi-stroke handwriting, and 19,655 abort-return starts. The MIT preset is ID 10 and uses 1,830 replay frames. See the [current verification summary](Note.md#f-当前验证结果与联调配置) for configuration and hardware checks.

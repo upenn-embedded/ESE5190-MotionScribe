@@ -18,7 +18,8 @@ int main(void)
 {
     const float half_pi = V4_HALF_PI;
     const V4Geometry geometry = v4_mechanical_calibration.geometry;
-    check_tip(v4_joint_fk(&geometry, v4_mechanical_home), (Tip){118, 0, 80}, 0.001f);
+    const float right_angle[SERVO_AXES] = {0.0f, 0.0f, half_pi, 0.0f};
+    check_tip(v4_joint_fk(&geometry, right_angle), (Tip){118, 0, 80}, 0.001f);
     const float pose[SERVO_AXES] = {0.12f, 0.31f, 1.22f, -0.18f};
     const Tip rolled_tip = v4_joint_fk(&geometry, pose);
     float solved[SERVO_AXES];

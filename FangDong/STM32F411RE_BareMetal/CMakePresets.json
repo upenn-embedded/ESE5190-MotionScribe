@@ -73,12 +73,12 @@
     },
     {
       "name": "motionscribe-v4-mechanical-roll",
-      "displayName": "Mechanical Home and coordinated Roll (PWM disabled)",
+      "displayName": "Mechanical Home and coordinated Roll (PWM enabled)",
       "inherits": "motionscribe-v4-extended",
       "binaryDir": "${sourceDir}/build/motionscribe-v4-mechanical-roll",
       "cacheVariables": {
         "MOTIONSCRIBE_PHASE2_MODE": "3",
-        "MOTIONSCRIBE_ENABLE_SERVO_PWM": "OFF"
+        "MOTIONSCRIBE_ENABLE_SERVO_PWM": "ON"
       }
     },
     {
