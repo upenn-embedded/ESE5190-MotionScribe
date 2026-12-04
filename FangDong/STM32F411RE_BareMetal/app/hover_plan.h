@@ -7,6 +7,12 @@
 #include "replay.h"
 
 // 只计算轨迹。输入坐标的转换和限位在这里完成，实际 PWM 由 replay 控制。
+typedef struct {
+    Tip target;
+    unsigned next_frame;
+    int phase; // V4Move, or -1 for Home initialization.
+} HoverPulseLocation;
+extern volatile HoverPulseLocation g_hover_pulse_location;
 MotionStatus hover_home_frame(ServoFrame frame);
 // frames 为 NULL 时仅检查可达性、工作限位和所需帧数，不写回放缓冲区。
 MotionStatus hover_return_plan(const ServoFrame current, ServoFrame *frames,

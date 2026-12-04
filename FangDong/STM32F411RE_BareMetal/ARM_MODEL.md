@@ -35,7 +35,7 @@ Z = z
 
 S4 changes tip position and tool tilt. For a horizontal forearm, 10° of roll adds about 12.7 mm along the local lateral axis and raises the uncompressed tip about 1.1 mm. The solver compensates with S1–S3 and checks the resulting pen tilt. [FK and IK implementation](app/v4_kinematics.c) · [Pose selection and contact compensation](app/v4_coordination.c)
 
-Both profiles apply **0.083306 mm per input pixel** about the input bounds and center the path at **X = 149 mm**. Paper Z is independent of Home. The current nominal settings are paper **0 mm**, uncompressed drawing target **−1 mm**, pen-up **5 mm**, and transit **10 mm**. Drawing below the paper in the uncompressed model represents spring preload. For a tilted pen, spring compression is axial and the planner compensates the corresponding XY displacement. Confirm actual stroke and contact force before drawing.
+Both profiles apply **0.124959 mm per input pixel** about the input bounds and center the path at **X = 149 mm**. Paper Z is independent of Home. The current nominal settings are paper **0 mm**, uncompressed drawing target **−1 mm**, pen-up **5 mm**, and transit **10 mm**. Drawing below the paper in the uncompressed model represents spring preload. For a tilted pen, spring compression is axial and the planner compensates the corresponding XY displacement. Confirm actual stroke and contact force before drawing.
 
 ## PWM references and physical calibration
 
@@ -49,7 +49,7 @@ For each joint, the firmware encodes `PWM = round(reference_us + slope × (q −
 | Four-axis preset path and return demand in the nominal model | 1329–1592 | 1309–2101 | 860–1473 | 1390–1595 |
 | Legacy wide software window | 1265–1680 | 1375–1585 | 990–1315 | Fixed at 1472 |
 
-Values are in µs. The old mapping used signs −, −, + for S1–S3 in its horizontal-pitch convention. Changing to the mechanical angles gives −, +, − with the same nominal magnitude of 10.31 µs/°. Use 1472 µs as an S4 zero-angle candidate. S2 and S3 demands fall outside the legacy wide software window. Treat these numbers as model outputs and measure the joint limits independently.
+Values are in µs. The old mapping used signs −, −, + for S1–S3 in its horizontal-pitch convention. Changing to the mechanical angles gives −, +, − with the same nominal magnitude of 10.31 µs/°. The current integration uses a measured S4 mechanical zero of 1450 µs. The table records earlier firmware values. S2 and S3 demands fall outside the legacy wide software window. Treat these numbers as model outputs and measure the joint limits independently.
 
 1. With the assembly supported, record each joint's direction, mechanical Home PWM, and several angle/pulse pairs within a usable range. Measure S3 relative to the upper arm and S4 relative to its forearm reference.
 2. Record each joint's safe travel, then select writing and transit windows within it. The transit window must cover the writing window and Home. Measure link and holder clearances with final assembly and cable routing.
@@ -58,19 +58,19 @@ Values are in µs. The old mapping used signs −, −, + for S1–S3 in its hor
 
 ## Preset verification
 
-The following frame counts come from the host trajectory regression for firmware commit `62ec062`, coordinated roll with a 25° contact limit, and the nominal paper setup. The regression checked a return from every replay frame. Handwriting and a custom square also passed. These are numerical checks with PWM disabled.
+The following frame counts come from the current host trajectory regression for coordinated roll with a 25° contact limit and the nominal paper setup. The regression checked a return from every replay frame. Handwriting and a custom square also passed. These are numerical checks with PWM disabled.
 
 | Preset | ID | Replay frames and checked return starts |
 |---|---:|---:|
-| HAPPY | 1 | 1,584 |
-| ANGRY | 2 | 1,909 |
-| THINKING | 3 | 1,746 |
-| NANO | 4 | 3,610 |
-| HARDWARE | 5 | 3,532 |
-| ROBOT | 7 | 3,574 |
-| UPENN | 8 | 2,962 |
-| YALE | 9 | 2,566 |
-| MIT | 10 | 2,298 |
-| **Total** | | **23,781** |
+| HAPPY | 1 | 1,746 |
+| ANGRY | 2 | 2,110 |
+| THINKING | 3 | 1,944 |
+| NANO | 4 | 4,524 |
+| HARDWARE | 5 | 4,407 |
+| ROBOT | 7 | 4,409 |
+| UPENN | 8 | 3,751 |
+| YALE | 9 | 3,131 |
+| MIT | 10 | 2,740 |
+| **Total** | | **28,762** |
 
-MIT uses six strokes and 29 source points. Its modeled trace measured about 29.82 × 8.18 mm in the host regression. NANO used 3,610 of the 5,000 available frames. The [verification summary](Note.md#f-当前验证结果) records the A/B metrics, build footprint, and remaining hardware checks.
+MIT uses six strokes and 29 source points. Its modeled trace measured about 44.99 × 12.21 mm in the host regression. NANO uses 4,524 of the 5,000 available frames. These are numerical results, not physical writing validation; see the [verification summary](Note.md#f-当前验证结果) for build status and remaining hardware checks.

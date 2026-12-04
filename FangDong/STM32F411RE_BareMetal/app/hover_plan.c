@@ -15,6 +15,7 @@ typedef struct {
 // Ray 在调用期间写入 IK 前的采样点。共享工作区由主循环独占。
 static HoverPoint points[PREIK_CAPACITY];
 static size_t point_count, preview_count;
+volatile HoverPulseLocation g_hover_pulse_location;
 static MotionPoll sampling_poll;
 MotionStatus preik_capture_point(Tip tip, uint8_t stroke, Phase phase, bool stop)
 {
@@ -183,6 +184,9 @@ static MotionStatus move_tip(Replay *replay, Tip target, V4Move move)
             status = append_frames(replay, pulse, tip_distance(replay->tip, waypoint), slow);
         }
         if (status != MOTION_OK) {
+            if (status == PULSE_LIMIT) {
+                g_hover_pulse_location = (HoverPulseLocation){waypoint, replay->count, move};
+            }
             return status;
         }
         replay->tip = waypoint;
@@ -225,6 +229,9 @@ static MotionStatus recenter_wrist(Replay *replay)
             ServoFrame pulse;
             const float angle = roll * (float)(samples - i) / samples;
             MotionStatus status = v4_path_solve_roll(&replay->model, replay->tip, angle, pulse);
+            if (status == PULSE_LIMIT) {
+                g_hover_pulse_location = (HoverPulseLocation){replay->tip, replay->count, V4_MOVE_TRANSIT};
+            }
             if (status == MOTION_OK) {
                 status = append_frames(replay, pulse, 0.0f, false);
             }
@@ -431,6 +438,8 @@ MotionStatus hover_plan_poll(const StrokeRecord *records, size_t record_count,
     }
     *frame_count = 0U;
     *strokes = 0U;
+    g_v4_pulse_rejection = (V4PulseRejection){0};
+    g_hover_pulse_location = (HoverPulseLocation){.phase = -1};
     if (!preset && (!records || !record_count)) {
         return BAD_INPUT;
     }

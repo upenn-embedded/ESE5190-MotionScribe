@@ -2,7 +2,7 @@
 
 ## A. 当前状态
 
-正式联调使用 `motionscribe-v4-mechanical-roll`。它实现四轴协同 IK、主动 S4 Roll、直角机械 Home、统一两倍缩放，以及桌面坐标下的预压、抬笔和笔画间转场。B1 可触发 Home，也可在书写时中止并规划抬笔回程。九种预设均通过完整轨迹和逐帧回程数值检查，STM32F411RE 的 ARM GCC 构建通过。
+正式联调用 `motionscribe-v4-mechanical-roll`。它实现四轴协同 IK、主动 S4 Roll、直角机械 Home、预设和手写统一三倍缩放，以及桌面坐标下的预压、抬笔和笔画间转场。B1 可触发 Home，也可在书写时中止并规划抬笔回程。九种预设均通过完整轨迹和逐帧回程数值检查，STM32F411RE 的 PWM-off ARM GCC 构建通过。S4 的 1450 µs 机械零位已记录；兼容 Roll 的斜率和安全行程仍待完整确认，PWM-on 兼容配置保持编译保护。
 
 **当前联调镜像的 PWM 引脚保持低电平。** 四轴实体标定和安全行程确认仍待完成。固定腕对照 `motionscribe-v4-mechanical-fixed` 使用同一机械 Home、纸面和缩放。
 
@@ -12,12 +12,12 @@
 
 | 演示内容 | 建议 | 名义 Home 到 Home 回放 |
 |---|---|---:|
-| **HAPPY** | 首演。1,584 帧，S1 累计约 7.2°，模型最大书写倾角约 21.72°。先实体确认曲线和分笔。 | **31.7 s** |
-| **手写 L** | 一笔向下再向右。用三点参考 `(80,60) → (80,160) → (160,160)` 像素，短而非对称，便于看出翻转和拐角。 | **20.5 s** |
-| **THINKING** | 备用预设。1,746 帧，S1 累计约 6.4°。 | **34.9 s** |
-| **MIT** | 确认实际落纸效果后再演示文字。六笔，模型约 30 × 8 mm，最大书写倾角约 24.90°，接近当前 25° 上限。 | **46.0 s** |
+| **HAPPY** | 首演。1,746 帧，模型最大书写倾角约 22.66°。先实体确认曲线和分笔。 | **34.9 s** |
+| **手写 L** | 一笔向下再向右。用三点参考 `(80,60) → (80,160) → (160,160)` 像素，短而非对称，便于看出翻转和拐角。 | **22.3 s** |
+| **THINKING** | 备用预设。1,944 帧，模型最大书写倾角约 22.82°。 | **38.9 s** |
+| **MIT** | 确认实际落纸效果后再演示文字。六笔，模型约 45 × 12.2 mm，最大书写倾角约 24.99°，接近当前 25° 上限。 | **54.8 s** |
 
-回放时间用 20 ms × 帧数估算，包含接近、抬笔和回程。上电首次 Home 锁存后另有 600 ms 等待。主机四轴轨迹审计约 6.4 s，包含九个预设和手写样本的逐帧回程重算。STM32 单任务规划时间和实体写字时间须在彩排时测量，Pi 界面约每 1.5 s 读一次规划状态。NANO、HARDWARE、ROBOT 的名义回放约 71–72 s，且 S1 累计运动明显更大，优先留给离线验证。
+回放时间用 20 ms × 帧数估算，包含接近、抬笔和回程。上电首次 Home 锁存后另有 600 ms 等待。当前主机四轴轨迹审计检查了九个预设和 28,762 个逐帧中止回程起点。STM32 单任务规划时间和实体写字时间须在彩排时测量，Pi 界面约每 1.5 s 读一次规划状态。NANO、HARDWARE、ROBOT 的名义回放约 88–91 s，且 S1 累计运动明显更大，先留给离线验证。
 
 1. 确认镜像和已获准测试的机械起始姿态。使用 [Pi 触摸屏程序](../../HaoYu/11_25_MVP_DEMO/MotionScribe_Auto_UI_Points/motionscribe_auto_points_ui.py) 的 `--i2c` 模式。上电后先短按一次 B1，等实体 Home 稳定，再提交。
 2. 从 Emoji 选 Happy，点一次 **START**。UI 的 `PASS` 表示规划成功且已 ACK。等待实际写完、抬笔回 Home，再提交下一项。
@@ -147,9 +147,9 @@ static MotionStatus check_job(bool use_mit)
 | `V4_BASE_TOP_MM`、`V4_BASE_TO_S1_MM`、`V4_S1_TO_S2_MM`、`V4_SHOULDER_*_MM` | 10 / 38 / 40 mm；肩高 88 mm；前后和侧向偏移名义 0 mm | 配置头。定义肩轴及底盘基准。 | 实测桌面到肩轴，复核 Home 和全路径净空。 |
 | `V4_UPPER_ARM_MM`、`V4_FOREARM_MM`、`V4_WRIST_TO_CLAMP_MM`、`V4_PEN_LENGTH_MM` | 65 / 60 / 58 / 73 mm | 配置头。轴间、笔夹距离及未压缩笔长。 | FK/IK、实测 TCP 和悬空距离。 |
 | `V4_MECHANICAL_HOME_RAD`、`V4_MEASURED_HOME_US`、`V4_HOME_FIT_TOLERANCE_US` | 0 / 0 / 90 / 0°；实体 PWM 待测；拟合容差 2 µs | 配置头。Home 角进入 FK，实测脉宽用于核对映射。 | 直角姿态、首次 B1、正常及中止回程。 |
-| `V4_MEASURED_REF_ANGLE_RAD`、`V4_MEASURED_REF_US`、`V4_MEASURED_SLOPE_US_PER_RAD` | 参考角 rad、脉宽 µs、斜率 µs/rad，四轴待测。S4 零角候选 1472 µs。 | 配置头。编码为 `reference_us + slope × (q − reference_angle)`。 | 测各轴方向与多个角度点，核对 Home 脉宽。 |
+| `V4_MEASURED_REF_ANGLE_RAD`、`V4_MEASURED_REF_US`、`V4_MEASURED_SLOPE_US_PER_RAD` | 参考角 rad、脉宽 µs、斜率 µs/rad，四轴待测。联调 S4 机械零位为 1450 µs。兼容 Roll 的实测斜率和装机 PWM 窗仍待确认。 | 配置头。编码为 `reference_us + slope × (q − reference_angle)`。 | 测各轴方向与多个角度点，核对 Home 脉宽。 |
 | `V4_MEASURED_SAFE_*`、`V4_MEASURED_WORK_*`、`V4_MEASURED_TRANSIT_*` | 三组 low/high，单位 µs，均待测 | 配置头。安全窗覆盖书写和转场，转场窗覆盖书写窗与 Home。 | 单轴悬空行程、多轴净空、完整回程余量。 |
-| `V4_WRITING_MM_PER_PIXEL`、`V4_WRITING_CENTER_X_MM` | 0.083306 mm/输入像素、149 mm | 配置头。统一两倍尺寸及前后居中。 | MIT 约 30 × 8 mm，手写比例、方向和全部预设。 |
+| `V4_WRITING_MM_PER_PIXEL`、`V4_WRITING_CENTER_X_MM` | 0.124959 mm/输入像素、149 mm | 配置头。统一三倍尺寸及前后居中。 | MIT 约 45 × 12.2 mm，手写比例、方向和全部预设。 |
 | `V4_PAPER_Z_MM`、`V4_PEN_PRELOAD_MM`、`V4_PEN_LIFT_MM`、`V4_TRANSIT_CLEARANCE_MM` | 0 / 1 / 5 / 10 mm | 配置头。`draw_z = paper_z - preload`，`hover_z = paper_z + lift`，`transit_z = paper_z + clearance`。 | 测桌面基准、抬落笔、转场及接触力。负落笔 Z 表示虚拟未压缩笔尖位置。 |
 | `V4_SPRING_STROKE_MM`、`V4_*_RADIUS_MM`、`V4_RIGID_EXTENSION_MM` | 有效弹簧行程及刚体外廓（mm），当前为待测占位 0 | 配置头。限制轴向压缩，给连杆和笔夹做净空检查。 | 确认有效弹簧行程和笔夹净空，检查抬笔及 B1 回程。 |
 | S1/S4 运动分配 | Yaw 变化代价 7.0，Roll 变化代价 0.85 | [`v4_path_solve()`](app/v4_coordination.c) 的 cost；其余项约束 Pitch 变化、Roll 偏离零位和笔倾角。 | 与固定腕做 A/B，比较 S1 行程、反向、笔尖误差和压力。 |
@@ -188,23 +188,29 @@ $cmake = Join-Path $env:LOCALAPPDATA 'stm32cube\bundles\cmake\4.4.0+st.1\bin\cma
 |---|---|---|
 | 正式四轴联调，PWM 默认关闭 | `motionscribe-v4-mechanical-roll` | `build/motionscribe-v4-mechanical-roll/motionscribe_hover.elf` |
 | 固定腕 A/B 对照，PWM 默认关闭 | `motionscribe-v4-mechanical-fixed` | `build/motionscribe-v4-mechanical-fixed/motionscribe_hover.elf` |
+| 旧 Home 协同 Roll 预览，PWM 关闭 | `motionscribe-v4-compat-roll-preview` | `build/motionscribe-v4-compat-roll-preview/motionscribe_hover.elf` |
 | 示波器测四路 PWM | `pwm-scope` | `build/pwm-scope/motionscribe_pwm_scope.elf` |
 | S1/S2/S3 单轴行程工具 | `pwm-scope` / `pwm-travel` | `build/pwm-scope/motionscribe_pwm_travel_s{1,2,3}.elf` |
 
 `motionscribe-v4-1472` 和 `motionscribe-v4-extended` 使用旧坐标和 Home，默认打开 PWM，供旧版兼容用途。`motionscribe-v4-transition-review` 是 PWM-off 的旧回程窗口审查配置。
+`motionscribe-v4-compat-roll` 是显式 PWM-on 候选；当前 S4 斜率和安全行程未完整确认，配置头将其保持在编译保护内。先用 `motionscribe-v4-compat-roll-preview` 做 PWM-off 数值检查。
 
 ### 主机回归
 
-在上述固件目录运行。主机使用本机 C 编译器及 Git。`3` 对应四轴，`2` 对应固定腕。比较倾角时，可在独立构建目录配置 `-DMOTIONSCRIBE_CONTACT_TILT_DEG=15` 或 `20`，单独运行 `ctest -R '^v4_trajectory$'`。正式固件的倾角从配置头读取。
+在上述固件目录运行。主机使用本机 C 编译器及 Git。`3` 对应四轴，`2` 对应固定腕；旧 Home 协同 Roll 使用 `MOTIONSCRIBE_PHASE2_MODE=0` 和 `MOTIONSCRIBE_COMPAT_ROLL=ON`。比较倾角时，可在独立构建目录配置 `-DMOTIONSCRIBE_CONTACT_TILT_DEG=15` 或 `20`，单独运行 `ctest -R '^v4_trajectory$'`。正式固件的倾角从配置头读取。
 
 ~~~powershell
 $ctest = Join-Path (Split-Path $cmake) 'ctest.exe'
 foreach ($mode in 2, 3) {
     $out = "build/host-phase2-$mode"
-    & $cmake -S tests/host -B $out "-DMOTIONSCRIBE_PHASE2_MODE=$mode" -DMOTIONSCRIBE_EXTENDED_WORK_LIMITS=ON -DMOTIONSCRIBE_CONTACT_TILT_DEG=25
+    & $cmake -S tests/host -B $out "-DMOTIONSCRIBE_PHASE2_MODE=$mode" -DMOTIONSCRIBE_CONTACT_TILT_DEG=25
     & $cmake --build $out --config Release
     & $ctest --test-dir $out -C Release --output-on-failure -V
 }
+$out = "build/host-compat-roll"
+& $cmake -S tests/host -B $out -DMOTIONSCRIBE_PHASE2_MODE=0 -DMOTIONSCRIBE_COMPAT_ROLL=ON
+& $cmake --build $out --config Release
+& $ctest --test-dir $out -C Release --output-on-failure -V
 ~~~
 
 | 测试程序 | CTest 名称及覆盖范围 |
@@ -241,13 +247,12 @@ foreach ($mode in 2, 3) {
 
 | 验证类型 | 当前结果 |
 |---|---|
-| 数值路径 | 四轴 25° 下，九种预设、手写和自定义方形均通过；九种预设共 **23,781 个中止起点**。当前中心和求解策略在 15°、20° 下均拒绝全部九种预设的完整轨迹。 |
-| 数值 A/B | 九种预设的 S1 累计转角由 **461.1° 降至 310.0°（32.8%）**。S4 最大横向贡献 **15.09 mm**；四轴量化路点的最大模型 TCP 误差 **0.274 mm**，最大落笔倾角 **24.90°**。 |
-| 主机回归 | 本轮四轴版六项受影响回归通过，覆盖九种预设、手写 L、协议接收/规划取消及四项 B1 回放用例。固定腕构建及四项回放用例通过，固定腕的协议和轨迹用例本轮受 Windows 应用控制限制。历史 15° 最终重跑受 Windows 应用控制限制，前一次运行和数值对比均为 0/9。 |
-| ARM GCC | 正式四轴和固定腕均链接通过。四轴 Flash **33.1 KiB**，静态 RAM **87.7 KiB**，扣除链接器预留后余 **38.8 KiB**。最长预设 NANO 占 **3,610/5,000 帧**。 |
+| 数值路径 | 四轴 25° 下，九种预设、手写和自定义方形均通过；九种预设共检查 **28,762 个中止起点**。模型最大书写倾角为 24.99°；MIT 轨迹约 44.99 × 12.21 mm。 |
+| 主机回归 | 四轴 Roll 模式和旧 Home 协同 Roll 模式各 7/7 项 CTest 通过，覆盖运动学、缩放路径、协议错误恢复、任务接收及 B1 回放状态机。固定腕模式其余 6 项通过；Windows Application Control 阻止启动该构建的 `kinematics_test.exe`，因此该配置未完整验证。 |
+| ARM GCC | 正式机械 Roll（PWM 关闭）链接通过：text 33.1 KiB、data 0.3 KiB、BSS 89.0 KiB。NANO 使用 4,524/5,000 帧。实体路径与耗时仍待测。 |
 | 实体 | 新版机械 Home、实体安全窗、实际笔迹与压力、PWM 波形、物理 B1 响应及规划耗时均待测。 |
 
-验证来源为本地 `build/host-phase2-3/demo-review.txt`、上一轮 `build/tilt-comparison.csv` 和正式 ELF 的链接 map。构建产物和日志在本地生成。九种预设的逐项帧数见 [机械模型与标定](ARM_MODEL.md#preset-verification)。
+验证来源为本轮 `build/host-phase2-3`、`build/host-compat-roll` 的 CTest 结果，以及 `build/motionscribe-v4-mechanical-roll` 的 ARM GCC 构建和 ELF size 输出。构建产物和日志在本地生成。九种预设的逐项帧数见 [机械模型与标定](ARM_MODEL.md#preset-verification)。
 
 ## G. 已知问题与排障
 

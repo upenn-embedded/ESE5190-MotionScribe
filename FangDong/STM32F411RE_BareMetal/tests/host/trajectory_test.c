@@ -253,6 +253,7 @@ static void check_workspace_accuracy(const V4PathModel *model)
 
 int main(void)
 {
+    setvbuf(stdout, NULL, _IONBF, 0U);
     ServoFrame home;
     assert(hover_home_frame(home) == MOTION_OK);
     V4PathModel model;
@@ -291,7 +292,7 @@ int main(void)
         assert(memcmp(writing[0], home, sizeof home) == 0);
         check_frames(writing, handwriting_frames, home);
         check_two_stroke_lifts(handwriting_frames);
-        check_drawing_span(handwriting_frames, 8.33f, 2.50f);
+        check_drawing_span(handwriting_frames, 12.4959f, 3.74877f);
         const PathStats hand = measure(&model, handwriting_frames);
         const PathStats hand_return = measure_input_returns(&model, handwriting_frames, home);
         print_stats(0U, handwriting_frames, &model, &hand, &hand_return);
@@ -300,18 +301,82 @@ int main(void)
     static const StrokeRecord square[] = {
         {100, 100, 0}, {200, 100, 0}, {200, 200, 0}, {100, 200, 0}, {100, 100, 0},
     };
+    bool square_passed = false;
     const MotionStatus square_status = hover_plan(square, sizeof square / sizeof square[0],
         NULL, 0U, writing, REPLAY_FRAME_LIMIT, &handwriting_frames, &handwriting_strokes);
     if (strict_tilt && square_status == JOINT_LIMIT) {
         assert(handwriting_frames == 0U);
         puts("custom square rejected by planning");
-    } else {
-        assert(square_status == MOTION_OK);
-        check_drawing_span(handwriting_frames, 8.33f, 8.33f);
+    } else if (square_status == MOTION_OK) {
+        square_passed = true;
+        check_drawing_span(handwriting_frames, 12.4959f, 12.4959f);
         const PathStats custom = measure(&model, handwriting_frames);
         const PathStats custom_return = measure_input_returns(&model, handwriting_frames, home);
         print_stats(UINT8_MAX + 1U, handwriting_frames, &model, &custom, &custom_return);
+    } else {
+        fprintf(stderr, "Square status %u: S%u %ld us outside [%u,%u], XYZ (%.2f,%.2f,%.2f), phase %d.\n",
+                square_status, g_v4_pulse_rejection.joint, g_v4_pulse_rejection.requested_us,
+                g_v4_pulse_rejection.low_us, g_v4_pulse_rejection.high_us,
+                g_hover_pulse_location.target.x, g_hover_pulse_location.target.y,
+                g_hover_pulse_location.target.z, g_hover_pulse_location.phase);
+        assert(handwriting_frames == 0U);
     }
+
+#if MOTIONSCRIBE_PHASE2_MODE < 2
+    static const StrokeRecord lines[][2] = {
+        {{100, 100, 0}, {200, 100, 0}},
+        {{100, 100, 0}, {100, 200, 0}},
+    };
+    bool lines_passed = true;
+    for (unsigned line = 0U; line < 2U; ++line) {
+        const bool across = line == 0U;
+        unsigned count, strokes;
+        const char *name = across ? "Horizontal" : "Vertical";
+        const float half = 50.0f * V4_WRITING_MM_PER_PIXEL;
+        const Tip endpoints[] = {
+            {model.surface.writing_x_mm - (across ? 0.0f : half),
+             across ? -half : 0.0f, model.surface.draw_z_mm},
+            {model.surface.writing_x_mm + (across ? 0.0f : half),
+             across ? half : 0.0f, model.surface.draw_z_mm},
+        };
+        float yaw[2];
+        for (unsigned i = 0U; i < 2U; ++i) {
+            float q[ARM_JOINTS];
+            assert(v4_ik_angles(endpoints[i], q) == MOTION_OK);
+            yaw[i] = q[0] * 57.29577951f;
+        }
+        printf("%s line: Cartesian delta XY %.3f, %.3f mm, S1 yaw %.3f to %.3f deg\n",
+               name, endpoints[1].x - endpoints[0].x, endpoints[1].y - endpoints[0].y, yaw[0], yaw[1]);
+        const MotionStatus status = hover_plan(lines[line], 2U, NULL, 0U, writing,
+                                             REPLAY_FRAME_LIMIT, &count, &strokes);
+        if (status != MOTION_OK) {
+            fprintf(stderr, "%s line status %u: S%u %ld us outside [%u,%u], phase %d.\n",
+                    name, status, g_v4_pulse_rejection.joint, g_v4_pulse_rejection.requested_us,
+                    g_v4_pulse_rejection.low_us, g_v4_pulse_rejection.high_us,
+                    g_hover_pulse_location.phase);
+            assert(count == 0U);
+            lines_passed = false;
+            continue;
+        }
+        assert(strokes == 1U);
+        check_frames(writing, count, home);
+        const PathStats path = measure(&model, count);
+        measure_input_returns(&model, count, home);
+        if (across) {
+            assert(path.lo[0] < home[0] && path.hi[0] > home[0]);
+#ifdef MOTIONSCRIBE_COMPAT_ROLL
+            assert(path.hi[SERVO_WRIST] - path.lo[SERVO_WRIST] >= 15U);
+#endif
+        } else {
+            assert(path.lo[0] == home[0] && path.hi[0] == home[0]);
+            assert(path.lo[SERVO_WRIST] == home[SERVO_WRIST] && path.hi[SERVO_WRIST] == home[SERVO_WRIST]);
+        }
+        for (unsigned axis = 0U; axis < SERVO_AXES; ++axis) {
+            printf("%s line: S%u PWM %u-%u us, max step %u us\n",
+                   name, axis + 1U, path.lo[axis], path.hi[axis], path.step[axis]);
+        }
+    }
+#endif
 
     unsigned tested = 0U, checked_presets = 0U, accepted_presets = 0U;
     for (unsigned id = 1U; id <= UINT8_MAX; ++id) {
@@ -322,12 +387,6 @@ int main(void)
         unsigned count, strokes;
         const MotionStatus status = hover_plan(NULL, 0U, preset, (uint8_t)id, writing,
                                                REPLAY_FRAME_LIMIT, &count, &strokes);
-#if !defined(MOTIONSCRIBE_EXTENDED_WORK_LIMITS) && MOTIONSCRIBE_PHASE2_MODE < 2
-        if (id > PRESET_THINKING) {
-            assert(status == PULSE_LIMIT && count == 0U);
-            continue;
-        }
-#endif
         ++checked_presets;
         if (strict_tilt && status == JOINT_LIMIT) {
             assert(count == 0U);
@@ -335,16 +394,25 @@ int main(void)
             continue;
         }
         if (status != MOTION_OK) {
-            fprintf(stderr, "Preset %u failed planning with status %u.\n", id, status);
+            fprintf(stderr, "Preset %u failed with status %u at frame %u, phase %d.\n",
+                    id, status, g_hover_pulse_location.next_frame, g_hover_pulse_location.phase);
+            if (status == PULSE_LIMIT) {
+                fprintf(stderr, "S%u %ld us outside [%u,%u] at XYZ (%.2f,%.2f,%.2f) mm.\n",
+                        g_v4_pulse_rejection.joint, g_v4_pulse_rejection.requested_us,
+                        g_v4_pulse_rejection.low_us, g_v4_pulse_rejection.high_us,
+                        g_hover_pulse_location.target.x, g_hover_pulse_location.target.y,
+                        g_hover_pulse_location.target.z);
+            }
+            assert(count == 0U);
+            continue;
         }
-        assert(status == MOTION_OK);
         assert(strokes == preset->count);
         assert(memcmp(writing[0], home, sizeof home) == 0);
         if (id == PRESET_MIT) {
             assert(preset->total == 29U && strokes == 6U);
-            check_drawing_span(count, 29.95f, 8.0f);
+            check_drawing_span(count, 44.925f, 12.0f);
         } else if (id == PRESET_ROBOT) {
-            check_drawing_span(count, 60.22f, 6.12f);
+            check_drawing_span(count, 90.33f, 9.18f);
         }
         check_frames(writing, count, home);
         const PathStats normal = measure(&model, count);
@@ -355,6 +423,13 @@ int main(void)
             const MotionStatus returned = hover_return_plan(writing[frame], returning,
                                                            REPLAY_FRAME_LIMIT, &return_count);
             if (returned == PULSE_LIMIT) {
+                if (rejected_returns == 0U) {
+                    printf("preset=%u abort_start=%u rejected S%u %ld us outside [%u,%u] at %.2f,%.2f,%.2f mm phase=%d\n",
+                           id, frame, g_v4_pulse_rejection.joint, g_v4_pulse_rejection.requested_us,
+                           g_v4_pulse_rejection.low_us, g_v4_pulse_rejection.high_us,
+                           g_hover_pulse_location.target.x, g_hover_pulse_location.target.y,
+                           g_hover_pulse_location.target.z, g_hover_pulse_location.phase);
+                }
                 unsigned checked_count;
                 assert(return_count == 0U);
                 assert(hover_return_plan(writing[frame], NULL, REPLAY_FRAME_LIMIT,
@@ -371,23 +446,18 @@ int main(void)
             track_bounds(&abort, &model, returning, return_count);
             ++tested;
         }
-        const bool abort_limit_expected = MOTIONSCRIBE_PHASE2_MODE == 0 &&
-            (id == PRESET_NANO || id == PRESET_HARDWARE || id == PRESET_UPENN);
-        assert((rejected_returns != 0U) == abort_limit_expected);
         accepted_presets += rejected_returns == 0U;
         print_stats(id, count, &model, &normal, &abort);
     }
-#if MOTIONSCRIBE_PHASE2_MODE >= 2 || (MOTIONSCRIBE_PHASE2_MODE == 1 && defined(MOTIONSCRIBE_EXTENDED_WORK_LIMITS))
     assert(checked_presets == 9U);
-    if (!strict_tilt) {
-        assert(accepted_presets == 9U);
-    }
-#elif defined(MOTIONSCRIBE_EXTENDED_WORK_LIMITS)
-    assert(checked_presets == 9U && accepted_presets == 6U);
-#else
-    assert(checked_presets == 3U && accepted_presets == 3U);
-#endif
     printf("Checked %u preset plans, accepted %u, validated %u abort-return starting frames.\n",
            checked_presets, accepted_presets, tested);
+#if MOTIONSCRIBE_PHASE2_MODE < 2
+    assert(lines_passed);
+#endif
+    if (!strict_tilt) {
+        assert(square_passed);
+        assert(accepted_presets == 9U);
+    }
     return 0;
 }

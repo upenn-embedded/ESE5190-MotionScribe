@@ -21,8 +21,7 @@ option(MOTIONSCRIBE_ENABLE_SERVO_PWM
     "Route timer PWM to the four servo output pins"
     "${default_servo_pwm}")
 
-option(MOTIONSCRIBE_EXTENDED_WORK_LIMITS
-    "Enable the candidate writing workspace after mechanical travel verification" OFF)
+option(MOTIONSCRIBE_COMPAT_ROLL "Use coordinated Roll with the legacy Home and calibration" OFF)
 option(BUILD_PWM_SCOPE_TEST "Build the independent four-channel PWM scope test" OFF)
 
 if(NOT BUILD_MOTIONSCRIBE_APP AND NOT BUILD_PWM_SCOPE_TEST)
@@ -145,9 +144,6 @@ if(BUILD_MOTIONSCRIBE_APP)
         "$<$<COMPILE_LANGUAGE:C>:-O2;-fstack-usage>")
     target_compile_definitions(motionscribe_hover PRIVATE
         MOTIONSCRIBE_PREIK_CAPTURE MOTIONSCRIBE_PHASE2_MODE=${MOTIONSCRIBE_PHASE2_MODE})
-    if(MOTIONSCRIBE_EXTENDED_WORK_LIMITS)
-        target_compile_definitions(motionscribe_hover PRIVATE MOTIONSCRIBE_EXTENDED_WORK_LIMITS)
-    endif()
     target_sources(motionscribe_hover PRIVATE
         app/wire_task_data.c
         "${RAY_CORE}/Src/path_planner.c"
@@ -155,6 +151,12 @@ if(BUILD_MOTIONSCRIBE_APP)
         "${RAY_CORE}/Src/preset_library.c")
     target_include_directories(motionscribe_hover PRIVATE "${RAY_CORE}/Inc" "${RAY_CORE}/Src")
     target_link_libraries(motionscribe_hover PRIVATE m)
+    if(MOTIONSCRIBE_COMPAT_ROLL)
+        if(NOT MOTIONSCRIBE_PHASE2_MODE EQUAL 0 OR NOT MOTIONSCRIBE_V4_1472_GEOMETRY)
+            message(FATAL_ERROR "Compatibility Roll requires mode 0 and the 1472 linkage geometry")
+        endif()
+        target_compile_definitions(motionscribe_hover PRIVATE MOTIONSCRIBE_COMPAT_ROLL)
+    endif()
     if(MOTIONSCRIBE_V4_1472_GEOMETRY)
         target_compile_definitions(motionscribe_hover PRIVATE MOTIONSCRIBE_V4_1472_GEOMETRY)
     endif()

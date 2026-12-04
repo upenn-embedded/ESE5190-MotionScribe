@@ -15,35 +15,50 @@
     },
     {
       "name": "motionscribe-v4-1472",
-      "displayName": "MotionScribe V4 application (S4 fixed at 1472 us)",
+      "displayName": "MotionScribe V4 application (S4 fixed at mechanical zero)",
       "inherits": "stm32-f411",
       "binaryDir": "${sourceDir}/build/motionscribe-v4-1472",
       "cacheVariables": {
         "BUILD_MOTIONSCRIBE_APP": "ON",
         "MOTIONSCRIBE_V4_1472_GEOMETRY": "ON",
         "MOTIONSCRIBE_ENABLE_SERVO_PWM": "ON",
-        "MOTIONSCRIBE_EXTENDED_WORK_LIMITS": "OFF",
         "MOTIONSCRIBE_PHASE2_MODE": "0",
         "FETCHCONTENT_BASE_DIR": "${sourceDir}/build/d"
       }
     },
     {
       "name": "motionscribe-v4-extended",
-      "displayName": "MotionScribe V4 with candidate working limits",
+      "displayName": "MotionScribe V4 with compatibility workspace (alias)",
       "inherits": "motionscribe-v4-1472",
-      "binaryDir": "${sourceDir}/build/motionscribe-v4-extended",
-      "cacheVariables": {
-        "MOTIONSCRIBE_EXTENDED_WORK_LIMITS": "ON"
-      }
+      "binaryDir": "${sourceDir}/build/motionscribe-v4-extended"
     },
     {
       "name": "motionscribe-v4-transition-review",
-      "displayName": "Fixed wrist with candidate return limits (PWM disabled)",
+      "displayName": "Fixed wrist workspace review (PWM disabled)",
       "inherits": "motionscribe-v4-extended",
       "binaryDir": "${sourceDir}/build/motionscribe-v4-transition-review",
       "cacheVariables": {
         "MOTIONSCRIBE_PHASE2_MODE": "1",
         "MOTIONSCRIBE_ENABLE_SERVO_PWM": "OFF"
+      }
+    },
+    {
+      "name": "motionscribe-v4-compat-roll-preview",
+      "displayName": "MotionScribe legacy Home with coordinated Roll (PWM disabled)",
+      "inherits": "motionscribe-v4-1472",
+      "binaryDir": "${sourceDir}/build/motionscribe-v4-compat-roll-preview",
+      "cacheVariables": {
+        "MOTIONSCRIBE_COMPAT_ROLL": "ON",
+        "MOTIONSCRIBE_ENABLE_SERVO_PWM": "OFF"
+      }
+    },
+    {
+      "name": "motionscribe-v4-compat-roll",
+      "displayName": "MotionScribe legacy Home with coordinated Roll (PWM enabled)",
+      "inherits": "motionscribe-v4-compat-roll-preview",
+      "binaryDir": "${sourceDir}/build/motionscribe-v4-compat-roll",
+      "cacheVariables": {
+        "MOTIONSCRIBE_ENABLE_SERVO_PWM": "ON"
       }
     },
     {
@@ -96,6 +111,16 @@
     {
       "name": "motionscribe-v4-transition-review",
       "configurePreset": "motionscribe-v4-transition-review",
+      "targets": ["motionscribe_hover"]
+    },
+    {
+      "name": "motionscribe-v4-compat-roll-preview",
+      "configurePreset": "motionscribe-v4-compat-roll-preview",
+      "targets": ["motionscribe_hover"]
+    },
+    {
+      "name": "motionscribe-v4-compat-roll",
+      "configurePreset": "motionscribe-v4-compat-roll",
       "targets": ["motionscribe_hover"]
     },
     {

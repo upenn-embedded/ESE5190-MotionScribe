@@ -77,7 +77,7 @@ int main(void)
     assert(v4_ik_angles((Tip){400.0f, 0.0f, 110.0f}, angles) == UNREACHABLE);
     assert(v4_ik_angles((Tip){0.0f, 0.0f, 110.0f}, angles) == UNREACHABLE);
     /* A geometrically reachable point can still violate the pulse envelope. */
-    const Tip outside_pulse_limit = {150.0f, 45.0f, 110.0f};
+    const Tip outside_pulse_limit = {150.0f, 60.0f, 110.0f};
     uint16_t pulse[ARM_JOINTS] = {1U, 2U, 3U};
     assert(v4_ik_angles(outside_pulse_limit, angles) == MOTION_OK);
     assert(v4_tip_to_pwm(outside_pulse_limit, &calibration, &v4_hover_limits, pulse) == PULSE_LIMIT);

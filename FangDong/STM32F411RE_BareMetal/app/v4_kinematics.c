@@ -2,7 +2,7 @@
 #include <math.h>
 #include <string.h>
 
-static const V4Geometry legacy_geometry = {
+const V4Geometry v4_legacy_geometry = {
     .shoulder_height_mm = V4_LEGACY_SHOULDER_MM, .upper_arm_mm = V4_UPPER_ARM_MM,
 #ifdef MOTIONSCRIBE_V4_1472_GEOMETRY
     .forearm_mm = V4_FOREARM_MM, .clamp_offset_mm = V4_WRIST_TO_CLAMP_MM,
@@ -15,10 +15,10 @@ static const Tip pulse_reference_tip = V4_LEGACY_REF_TIP;
 static const uint16_t pulse_reference_us[ARM_JOINTS] = V4_LEGACY_REF_US;
 static const float mechanical_slope[ARM_JOINTS] = V4_LEGACY_SIGNED_SLOPE;
 
-#ifdef MOTIONSCRIBE_EXTENDED_WORK_LIMITS
-const PulseLimits v4_hover_limits = V4_LEGACY_WORK;
+#ifdef MOTIONSCRIBE_COMPAT_ROLL
+const PulseLimits v4_hover_limits = V4_COMPAT_ROLL_WORK;
 #else
-const PulseLimits v4_hover_limits = V4_LEGACY_NARROW;
+const PulseLimits v4_hover_limits = V4_LEGACY_WORK;
 #endif
 const PulseLimits v4_wide_hover_limits = V4_LEGACY_OUTER;
 
@@ -27,12 +27,25 @@ static float legacy_slope(unsigned axis)
     return axis == 0U ? mechanical_slope[axis] : -mechanical_slope[axis];
 }
 
+volatile V4PulseRejection g_v4_pulse_rejection;
+
+bool v4_check_pulse(unsigned axis, long us, unsigned low, unsigned high)
+{
+    if (us >= (long)low && us <= (long)high) {
+        return true;
+    }
+    g_v4_pulse_rejection = (V4PulseRejection){axis + 1U, us, low, high};
+    return false;
+}
+
 bool v4_pulse_within_limits(const uint16_t pulse[ARM_JOINTS], const PulseLimits *limits)
 {
     for (unsigned axis = 0U; axis < ARM_JOINTS; ++axis) {
-        if (pulse[axis] < limits->low[axis] || pulse[axis] > limits->high[axis] ||
-            pulse[axis] < v4_wide_hover_limits.low[axis] ||
-            pulse[axis] > v4_wide_hover_limits.high[axis]) {
+        const unsigned safe_low = v4_wide_hover_limits.low[axis];
+        const unsigned safe_high = v4_wide_hover_limits.high[axis];
+        const unsigned low = limits->low[axis] > safe_low ? limits->low[axis] : safe_low;
+        const unsigned high = limits->high[axis] < safe_high ? limits->high[axis] : safe_high;
+        if (!v4_check_pulse(axis, pulse[axis], low, high)) {
             return false;
         }
     }
@@ -111,12 +124,12 @@ float v4_pen_tilt(const float q[SERVO_AXES])
 
 MotionStatus v4_ik_angles(Tip tip, float angles[ARM_JOINTS])
 {
-    return inverse_pitch(&legacy_geometry, tip, 0.0f, angles);
+    return inverse_pitch(&v4_legacy_geometry, tip, 0.0f, angles);
 }
 
 Tip v4_fk_tip(const float angles[ARM_JOINTS])
 {
-    return forward_pitch(&legacy_geometry, angles[0], angles[1], angles[2], 0.0f);
+    return forward_pitch(&v4_legacy_geometry, angles[0], angles[1], angles[2], 0.0f);
 }
 
 MotionStatus v4_calibration_init(V4Calibration *calibration)
@@ -134,7 +147,7 @@ void v4_legacy_reference(const V4Calibration *calibration, float angle[SERVO_AXE
     angle[SERVO_WRIST] = 0.0f;
     memcpy(pulse, pulse_reference_us, sizeof pulse_reference_us);
     memcpy(slope, mechanical_slope, sizeof mechanical_slope);
-    pulse[SERVO_WRIST] = V4_FIXED_WRIST_US;
+    pulse[SERVO_WRIST] = V4_WRIST_ZERO_US;
     slope[SERVO_WRIST] = 0.0f;
 }
 
@@ -163,7 +176,7 @@ MotionStatus v4_tip_to_pwm(Tip tip, const V4Calibration *calibration,
     for (unsigned axis = 0U; axis < ARM_JOINTS; ++axis) {
         const long us = lroundf(pulse_reference_us[axis] +
                                legacy_slope(axis) * (angles[axis] - calibration->reference_angles[axis]));
-        if (us < 0L || us > UINT16_MAX) {
+        if (!v4_check_pulse(axis, us, 0U, UINT16_MAX)) {
             return PULSE_LIMIT;
         }
         candidate[axis] = (uint16_t)us;

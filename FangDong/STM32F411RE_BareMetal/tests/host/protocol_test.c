@@ -228,10 +228,14 @@ int main(void)
     expect(WRITE_CHUNK, 0, outside, sizeof outside, MOTION_OK, reply);
     expect(COMMIT_HANDWRITING, 0, NULL, 0, MOTION_OK, reply);
     motion_task_service(NULL);
+    expect(PING, 0, NULL, 0, MOTION_OK, reply);
+    assert(motion_task_state() == TASK_ERROR);
     expect(GET_STATUS, 0, NULL, 0, MOTION_OK, reply);
     assert(reply[8] == TASK_ERROR && reply[9] == OUTSIDE && reply[10] == 1U);
     assert(!reserved && !pending && publications == 1U);
-    expect(ACK_RESULT, 0, NULL, 0, MOTION_OK, reply);
+    expect(PING, 0, NULL, 0, MOTION_OK, reply);
+    expect(GET_STATUS, 0, NULL, 0, MOTION_OK, reply);
+    assert(reply[8] == TASK_IDLE && reply[9] == MOTION_OK && !reserved);
 
     static const uint8_t preset[] = {1U};
     expect(SELECT_FLASH, 0, preset, sizeof preset, MOTION_OK, reply);
@@ -250,13 +254,8 @@ int main(void)
     expect(SELECT_FLASH, 0, nano, sizeof nano, MOTION_OK, reply);
     finish_preflight();
     expect(GET_STATUS, 0, NULL, 0, MOTION_OK, reply);
-#if MOTIONSCRIBE_PHASE2_MODE != 0 && defined(MOTIONSCRIBE_EXTENDED_WORK_LIMITS)
     assert(reply[8] == TASK_COMPLETED && publications == 3U && pending);
     replay_cancel();
-#else
-    assert(reply[8] == TASK_ERROR && reply[9] == PULSE_LIMIT && publications == 2U);
-    assert(!reserved && !pending);
-#endif
     expect(ACK_RESULT, 0, NULL, 0, MOTION_OK, reply);
     check_b1_cancellation();
     puts("Passed wire rejects, retries, upload, B1 cancellation, buffer reuse and the next task.");

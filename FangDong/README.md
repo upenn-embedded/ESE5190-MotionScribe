@@ -2,7 +2,7 @@
 
 The Raspberry Pi sends handwriting or a preset ID over I²C. The STM32 NUCLEO-F411RE plans the pen path, checks the trajectory and B1 returns, then replays four servo targets on a 20 ms frame clock.
 
-The current integration preset is `motionscribe-v4-mechanical-roll`. It uses four-axis IK, active wrist roll, mechanical Home, and the same 2× scale for presets and handwriting. Its PWM pins are held low while physical calibration is pending. The `motionscribe-v4-mechanical-fixed` preset uses the same geometry with zero commanded roll for comparison.
+The current integration preset is `motionscribe-v4-mechanical-roll`. It uses four-axis IK, active wrist roll, mechanical Home, and the same 3× scale for presets and handwriting. Its PWM pins are held low while physical calibration is pending. The compatibility Roll PWM-on preset is also compile-gated until the S4 slope and safe travel are confirmed. The `motionscribe-v4-mechanical-fixed` preset uses the same geometry with zero commanded roll for comparison.
 
 | Start here | What you will find |
 |---|---|

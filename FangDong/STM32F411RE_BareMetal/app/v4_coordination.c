@@ -12,6 +12,27 @@
 #error "Transition and unconfirmed mechanical profiles require PWM outputs disabled"
 #endif
 
+#if defined(MOTIONSCRIBE_COMPAT_ROLL) && !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && !V4_COMPAT_ROLL_PWM_CONFIRMED
+#error "Compatibility Roll requires a confirmed S4 calibration before enabling PWM"
+#endif
+
+#if MOTIONSCRIBE_PHASE2_MODE >= 2 || defined(MOTIONSCRIBE_COMPAT_ROLL)
+static const V4Geometry *const path_geometry =
+#ifdef MOTIONSCRIBE_COMPAT_ROLL
+    &v4_legacy_geometry;
+#else
+    &v4_mechanical_calibration.geometry;
+#endif
+
+static const float contact_tilt_cap = V4_RAD(MOTIONSCRIBE_CONTACT_TILT_DEG);
+static const float lift_tilt_cap = V4_RAD(V4_LIFT_TILT_DEG);
+static const float transit_tilt_cap = V4_RAD(V4_TRANSIT_TILT_DEG);
+#endif
+
+#ifdef MOTIONSCRIBE_COMPAT_ROLL
+static const float compat_roll_slope = V4_COMPAT_ROLL_SLOPE_US_PER_RAD;
+#endif
+
 enum { YAW, SHOULDER, ELBOW, ROLL };
 
 static const V4Surface default_surface = {
@@ -34,9 +55,6 @@ static const struct {
     V4_RIGID_EXTENSION_MM, V4_SPRING_STROKE_MM
 };
 
-static const float contact_tilt_cap = V4_RAD(MOTIONSCRIBE_CONTACT_TILT_DEG);
-static const float lift_tilt_cap = V4_RAD(V4_LIFT_TILT_DEG);
-static const float transit_tilt_cap = V4_RAD(V4_TRANSIT_TILT_DEG);
 #endif
 
 const float v4_mechanical_home[SERVO_AXES] = V4_MECHANICAL_HOME_RAD;
@@ -62,8 +80,8 @@ const V4MechanicalCalibration v4_mechanical_calibration = {
     .transit_high_us = V4_MEASURED_TRANSIT_HIGH_US,
 };
 
-#if MOTIONSCRIBE_PHASE2_MODE >= 2
-#if MOTIONSCRIBE_PHASE2_MODE == 3
+#if MOTIONSCRIBE_PHASE2_MODE >= 2 || defined(MOTIONSCRIBE_COMPAT_ROLL)
+#if MOTIONSCRIBE_PHASE2_MODE == 3 || defined(MOTIONSCRIBE_COMPAT_ROLL)
 static const float roll_cap = V4_RAD(V4_WRIST_ROLL_CAP_DEG);
 #endif
 static MotionStatus encode_pose(const V4PathModel *model, const float q[SERVO_AXES],
@@ -85,7 +103,7 @@ static MotionStatus encode_pose(const V4PathModel *model, const float q[SERVO_AX
     return MOTION_OK;
 }
 
-#ifndef MOTIONSCRIBE_DISABLE_SERVO_PWM
+#if !defined(MOTIONSCRIBE_DISABLE_SERVO_PWM) && MOTIONSCRIBE_PHASE2_MODE >= 2
 static float rigid_clearance(const V4PathModel *model, const float q[SERVO_AXES]);
 
 static bool valid_calibration(const V4PathModel *model)
@@ -177,6 +195,16 @@ MotionStatus v4_path_model_init(V4PathModel *model)
 #endif
     return status;
 #else
+#ifdef MOTIONSCRIBE_COMPAT_ROLL
+    if (!isfinite(compat_roll_slope) || compat_roll_slope == 0.0f) {
+        return BAD_CONFIG;
+    }
+    if (V4_COMPAT_ROLL_LOW_US == 0U || V4_COMPAT_ROLL_LOW_US >= V4_WRIST_ZERO_US ||
+        V4_COMPAT_ROLL_HIGH_US <= V4_WRIST_ZERO_US || V4_COMPAT_ROLL_HIGH_US >= SERVO_PERIOD_US) {
+        return BAD_CONFIG;
+    }
+    model->signed_us_per_rad[ROLL] = compat_roll_slope;
+#endif
     model->home = (Tip)V4_LEGACY_START_TIP;
     model->home_pulse[ROLL] = model->reference_us[ROLL];
     return v4_tip_to_pwm(model->home, &model->legacy, &v4_hover_limits, model->home_pulse);
@@ -253,7 +281,13 @@ Tip v4_path_tip(const V4PathModel *model, const ServoFrame pulse)
     return contact_tip(&model->surface, v4_joint_fk(&v4_mechanical_calibration.geometry, q),
                        pen_axis(q));
 #else
+#ifdef MOTIONSCRIBE_COMPAT_ROLL
+    float q[SERVO_AXES];
+    v4_path_angles(model, pulse, q);
+    return v4_joint_fk(path_geometry, q);
+#else
     return v4_pwm_to_tip(pulse, &model->legacy);
+#endif
 #endif
 }
 
@@ -326,21 +360,6 @@ bool v4_path_frame_load_valid(const V4PathModel *model, const ServoFrame pulse)
 #endif
 }
 
-#if MOTIONSCRIBE_PHASE2_MODE < 2
-static const PulseLimits *path_limits(bool transition)
-{
-#if MOTIONSCRIBE_PHASE2_MODE == 1 && defined(MOTIONSCRIBE_EXTENDED_WORK_LIMITS)
-    static const PulseLimits transition_limits = V4_LEGACY_TRANSIT_REVIEW;
-    if (transition) {
-        return &transition_limits;
-    }
-#else
-    (void)transition;
-#endif
-    return &v4_hover_limits;
-}
-#endif
-
 bool v4_path_pulse_valid(const ServoFrame pulse, bool transition)
 {
 #if MOTIONSCRIBE_PHASE2_MODE >= 2
@@ -348,32 +367,58 @@ bool v4_path_pulse_valid(const ServoFrame pulse, bool transition)
     const uint16_t *low = transition ? c->transit_low_us : c->work_low_us;
     const uint16_t *high = transition ? c->transit_high_us : c->work_high_us;
     for (unsigned axis = 0U; axis < SERVO_AXES; ++axis) {
-        const unsigned lo = low[axis] > c->safe_low_us[axis] ? low[axis] : c->safe_low_us[axis];
+        unsigned lo = low[axis] > c->safe_low_us[axis] ? low[axis] : c->safe_low_us[axis];
+        if (lo == 0U) {
+            lo = 1U;
+        }
         unsigned hi = SERVO_PERIOD_US - 1U;
-        if (c->safe_high_us[axis] != 0U) {
+        if (c->safe_high_us[axis] != 0U && c->safe_high_us[axis] < hi) {
             hi = c->safe_high_us[axis];
         }
         if (high[axis] != 0U && high[axis] < hi) {
             hi = high[axis];
         }
-        if (pulse[axis] == 0U || pulse[axis] >= SERVO_PERIOD_US ||
-            (lo != 0U && pulse[axis] < lo) || (hi != 0U && pulse[axis] > hi)) {
+        if (!v4_check_pulse(axis, pulse[axis], lo, hi)) {
             return false;
         }
     }
     return true;
 #else
-    return pulse[ROLL] == V4_FIXED_WRIST_US &&
-           v4_pulse_within_limits(pulse, path_limits(transition));
+    (void)transition;
+#ifdef MOTIONSCRIBE_COMPAT_ROLL
+    const unsigned span = (unsigned)fminf(fabsf(compat_roll_slope) * roll_cap, V4_WRIST_ZERO_US - 1U);
+    const unsigned lo = V4_WRIST_ZERO_US - span;
+    const unsigned hi = V4_WRIST_ZERO_US + span;
+    if (!v4_check_pulse(ROLL, pulse[ROLL], V4_COMPAT_ROLL_LOW_US, V4_COMPAT_ROLL_HIGH_US)) {
+        return false;
+    }
+    return v4_check_pulse(ROLL, pulse[ROLL], lo, hi) &&
+           v4_pulse_within_limits(pulse, &v4_hover_limits);
+#else
+    return v4_check_pulse(ROLL, pulse[ROLL], V4_WRIST_ZERO_US, V4_WRIST_ZERO_US) &&
+           v4_pulse_within_limits(pulse, &v4_hover_limits);
+#endif
 #endif
 }
 
-#if MOTIONSCRIBE_PHASE2_MODE >= 2
+#if MOTIONSCRIBE_PHASE2_MODE >= 2 || defined(MOTIONSCRIBE_COMPAT_ROLL)
 static MotionStatus solve_roll(const V4PathModel *model, Tip tip, float roll, V4Move move,
                                ServoFrame pulse, float q[SERVO_AXES])
 {
-    const V4Geometry *geometry = &v4_mechanical_calibration.geometry;
+    const V4Geometry *geometry = path_geometry;
     const V4Surface *surface = &model->surface;
+#ifdef MOTIONSCRIBE_COMPAT_ROLL
+    if (fabsf(roll) > roll_cap) {
+        return JOINT_LIMIT;
+    }
+    const MotionStatus ik = v4_joint_ik(geometry, tip, roll, q);
+    if (ik != MOTION_OK) {
+        return ik;
+    }
+    if (tip_distance(v4_joint_fk(geometry, q), tip) > 0.05f) {
+        return TIP_ERROR;
+    }
+#else
     Tip free_target = tip;
     const unsigned iterations = tip.z < surface->paper_z_mm ? 4U : 1U;
     for (unsigned i = 0U; i < iterations; ++i) {
@@ -394,6 +439,7 @@ static MotionStatus solve_roll(const V4PathModel *model, Tip tip, float roll, V4
     if (tip_distance(contact_tip(surface, v4_joint_fk(geometry, q), pen_axis(q)), tip) > 0.05f) {
         return TIP_ERROR;
     }
+#endif
     const bool transition = move == V4_MOVE_TRANSIT || move == V4_MOVE_RETURN_LIFT;
     const MotionStatus status = encode_pose(model, q, transition, pulse);
     if (status != MOTION_OK) {
@@ -404,6 +450,12 @@ static MotionStatus solve_roll(const V4PathModel *model, Tip tip, float roll, V4
     if (move == V4_MOVE_DRAW || move == V4_MOVE_LOWER || tip.z <= surface->paper_z_mm) {
         tilt_cap = contact_tilt_cap;
     }
+#ifdef MOTIONSCRIBE_COMPAT_ROLL
+    if (v4_pen_tilt(q) > tilt_cap) {
+        return JOINT_LIMIT;
+    }
+    return tip_distance(v4_joint_fk(geometry, q), tip) <= 0.35f ? MOTION_OK : TIP_ERROR;
+#else
     if (v4_pen_tilt(q) > tilt_cap || rigid_clearance(model, q) <= 0.0f) {
         return JOINT_LIMIT;
     }
@@ -413,29 +465,30 @@ static MotionStatus solve_roll(const V4PathModel *model, Tip tip, float roll, V4
         return JOINT_LIMIT;
     }
     return tip_distance(contact_tip(surface, free_tip, axis), tip) <= 0.35f ? MOTION_OK : TIP_ERROR;
+#endif
 }
 #endif
 
 MotionStatus v4_path_solve_roll(const V4PathModel *model, Tip tip, float roll, ServoFrame pulse)
 {
-#if MOTIONSCRIBE_PHASE2_MODE >= 2
+#if MOTIONSCRIBE_PHASE2_MODE >= 2 || defined(MOTIONSCRIBE_COMPAT_ROLL)
     float q[SERVO_AXES];
     return solve_roll(model, tip, roll, V4_MOVE_TRANSIT, pulse, q);
 #else
     (void)roll;
     pulse[ROLL] = model->reference_us[ROLL];
-    return v4_tip_to_pwm(tip, &model->legacy, path_limits(true), pulse);
+    return v4_tip_to_pwm(tip, &model->legacy, &v4_hover_limits, pulse);
 #endif
 }
 
 MotionStatus v4_path_solve(const V4PathModel *model, Tip tip, const ServoFrame previous,
                            V4Move move, ServoFrame pulse)
 {
-#if MOTIONSCRIBE_PHASE2_MODE < 2
+#if MOTIONSCRIBE_PHASE2_MODE < 2 && !defined(MOTIONSCRIBE_COMPAT_ROLL)
     (void)previous;
     pulse[ROLL] = model->reference_us[ROLL];
-    return v4_tip_to_pwm(tip, &model->legacy,
-                         path_limits(move == V4_MOVE_TRANSIT || move == V4_MOVE_RETURN_LIFT), pulse);
+    (void)move;
+    return v4_tip_to_pwm(tip, &model->legacy, &v4_hover_limits, pulse);
 #elif MOTIONSCRIBE_PHASE2_MODE == 2
     (void)previous;
     float q[SERVO_AXES];
@@ -444,12 +497,22 @@ MotionStatus v4_path_solve(const V4PathModel *model, Tip tip, const ServoFrame p
     float old[SERVO_AXES], q[SERVO_AXES];
     v4_path_angles(model, previous, old);
     if (move != V4_MOVE_DRAW) {
-        return solve_roll(model, tip, old[ROLL], move, pulse, q);
+        const MotionStatus status = solve_roll(model, tip, old[ROLL], move, pulse, q);
+#ifdef MOTIONSCRIBE_COMPAT_ROLL
+        if (status == PULSE_LIMIT && move == V4_MOVE_TRANSIT && tip.z >= model->surface.transit_z_mm) {
+            // Give yaw back some travel at clearance height without changing the TCP.
+            const float angle = copysignf(fmaxf(0.0f, fabsf(old[ROLL]) - V4_RAD(1.0f)), old[ROLL]);
+            if (angle != old[ROLL]) {
+                return solve_roll(model, tip, angle, move, pulse, q);
+            }
+        }
+#endif
+        return status;
     }
 
     // 先尝试保持当前 yaw 所需的 roll，再评估邻近角度与回中。
     const float local_side = tip.y * cosf(old[YAW]) - tip.x * sinf(old[YAW]);
-    const V4Geometry *g = &v4_mechanical_calibration.geometry;
+    const V4Geometry *g = path_geometry;
     const float side = (local_side - g->shoulder_side_mm) / g->pen_length_mm;
     // 半个 PWM 刻度留给四舍五入，最终下发的角度亦不跨 Roll 上限。
     const float max_roll = fmaxf(0.0f, roll_cap - 0.5f / fabsf(model->signed_us_per_rad[ROLL]));

@@ -25,9 +25,20 @@ typedef struct {
     float reference_angles[ARM_JOINTS];
 } V4Calibration;
 
+typedef struct {
+    unsigned joint;  // S1 through S4, or zero if no violation is recorded.
+    long requested_us;
+    unsigned low_us, high_us;
+} V4PulseRejection;
+
+extern volatile V4PulseRejection g_v4_pulse_rejection;
+bool v4_check_pulse(unsigned axis, long us, unsigned low, unsigned high);
+
 extern const PulseLimits v4_hover_limits;
 extern const PulseLimits v4_wide_hover_limits;
 bool v4_pulse_within_limits(const uint16_t pulse[ARM_JOINTS], const PulseLimits *limits);
+
+extern const V4Geometry v4_legacy_geometry;
 
 /* Fixed-wrist adapter for the legacy horizontal pitch convention. */
 MotionStatus v4_ik_angles(Tip tip, float angles[ARM_JOINTS]);
