@@ -140,7 +140,7 @@ static void check_drawing_span(unsigned count, float width_mm, float depth_mm)
 
 typedef struct {
     unsigned lo[SERVO_AXES], hi[SERVO_AXES], step[SERVO_AXES];
-    unsigned travel[SERVO_AXES], reversals[SERVO_AXES];
+    unsigned travel[SERVO_AXES], reversals[SERVO_AXES], yaw_small_returns;
     float tilt_deg, lower_tilt_deg, roll_side_mm, spring_mm, rigid_gap_mm;
     float draw_tcp_step_mm, draw_joint_speed_deg_s, draw_joint_accel_deg_s2;
     float draw_tcp_error_mm, tcp_speed_mm_s, tcp_accel_mm_s2;
@@ -190,6 +190,9 @@ static PathStats measure(const V4PathModel *model, unsigned count)
                 if (frame > 1U) {
                     const int previous_step = (int)writing[frame - 1U][a] -
                                               (int)writing[frame - 2U][a];
+                    if (a == 0U && step != 0 && abs(step) <= 2 && step == -previous_step) {
+                        ++stats.yaw_small_returns;
+                    }
                     const float slope = fabsf(model->signed_us_per_rad[a]);
                     if (slope > 0.0f) {
                         const float accel = (float)abs(step - previous_step) * 57.29577951f /
@@ -292,6 +295,7 @@ static void print_stats(unsigned id, unsigned count, const V4PathModel *model,
            normal->draw_joint_speed_deg_s, normal->draw_joint_accel_deg_s2,
            normal->tilt_deg, normal->lower_tilt_deg, normal->roll_side_mm,
            normal->spring_mm, returns->spring_mm, normal->rigid_gap_mm, returns->rigid_gap_mm);
+    printf("  S1 adjacent 1-2 us returns=%u\n", normal->yaw_small_returns);
     printf("  peak quantized TCP speed=%.2f mm/s acceleration=%.1f mm/s^2 (all phases)\n",
            normal->tcp_speed_mm_s, normal->tcp_accel_mm_s2);
     for (unsigned a = 0U; a < SERVO_AXES; ++a) {
@@ -316,8 +320,8 @@ static void check_demo_l(const V4PathModel *model, bool preset_mode)
     const float top = model->surface.writing_x_mm + 50.0f * V4_WRITING_MM_PER_PIXEL;
     const float bottom = model->surface.writing_x_mm - 50.0f * V4_WRITING_MM_PER_PIXEL;
     const float draw = model->surface.draw_z_mm;
-    const Tip start = {top, left, draw}, corner = {bottom, left, draw};
-    const Tip end = {bottom, -left, draw};
+    const Tip start = {top, -left, draw}, corner = {bottom, -left, draw};
+    const Tip end = {bottom, left, draw};
     unsigned count, strokes, contacts = 0U;
     Tip first = {0}, last = {0};
     float corner_error = INFINITY;
@@ -366,7 +370,7 @@ static void check_demo_l(const V4PathModel *model, bool preset_mode)
         }
         last = tip;
         corner_error = fminf(corner_error, tip_distance(corner, tip));
-        assert(fminf(fabsf(tip.y - left), fabsf(tip.x - bottom)) < 0.55f);
+        assert(fminf(fabsf(tip.y + left), fabsf(tip.x - bottom)) < 0.55f);
     }
     assert(contacts > 0U && tip_distance(start, first) < 0.55f);
     assert(tip_distance(end, last) < 0.55f && corner_error < 0.35f);
@@ -655,6 +659,22 @@ int main(int argc, char **argv)
         assert(memcmp(writing[0], home, sizeof home) == 0);
         if (id == PRESET_MIT) {
             assert(preset->total == 29U && strokes == 6U);
+            float starts[6];
+            unsigned stroke = 0U;
+            for (unsigned i = 1U; i < count; ++i) {
+                if (frame_phase[i] == DRAW && frame_phase[i - 1U] != DRAW) {
+                    assert(stroke < 6U);
+                    starts[stroke++] = v4_path_tip(&model, writing[i]).y;
+                }
+            }
+            assert(stroke == 6U);
+            assert(starts[0] < -15.0f);
+            for (unsigned i = 1U; i <= 3U; ++i) {
+                assert(fabsf(starts[i]) < 8.0f);
+            }
+            assert(starts[4] > 8.0f && starts[5] > 8.0f);
+            printf("MIT stroke start Y (mm): %.2f %.2f %.2f %.2f %.2f %.2f\n",
+                   starts[0], starts[1], starts[2], starts[3], starts[4], starts[5]);
             check_drawing_span(count, 44.925f, 12.0f);
         } else if (id == PRESET_ROBOT) {
             check_drawing_span(count, 90.33f, 9.18f);

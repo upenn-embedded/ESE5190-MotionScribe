@@ -730,7 +730,7 @@ static MotionStatus path_solve(const V4PathModel *model, Tip tip, const ServoFra
         const float dpitch = fabsf(q[SHOULDER] - old[SHOULDER]) + fabsf(q[ELBOW] - old[ELBOW]);
         const float droll = fabsf(q[ROLL] - old[ROLL]);
         const float centered = fabsf(q[ROLL]);
-        const float cost = 7.0f * dyaw + 0.25f * dpitch + roll_weight * droll
+        const float cost = 9.0f * dyaw + 0.25f * dpitch + roll_weight * droll
                          + center_weight * centered + 0.24f * v4_pen_tilt(q);
         if (cost < best) {
             best = cost;

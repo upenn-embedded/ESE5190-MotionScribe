@@ -474,7 +474,7 @@ static MotionStatus map_replay_points(const V4PathModel *model)
         high.y = fmaxf(high.y, points[i].tip.y);
     }
     const float scale = V4_WRITING_MM_PER_PIXEL / preset_plane.mm_per_pixel;
-    // Face the arm from the paper side: screen right is -Y, screen down is +X.
+    // Keep the longitudinal mapping; screen right follows +Y in the demo view.
     const float mid_x = (low.x + high.x) * 0.5f, mid_y = (low.y + high.y) * 0.5f;
     for (size_t i = 0U; i < point_count; ++i) {
         const float lift = (points[i].tip.z - reference_model.paper_z) / reference_model.lift_mm;
@@ -484,7 +484,7 @@ static MotionStatus map_replay_points(const V4PathModel *model)
         const float fraction = fminf(1.0f, fmaxf(0.0f, lift));
         points[i].tip = (Tip){
             model->surface.writing_x_mm + scale * (points[i].tip.y - mid_y),
-            -scale * (points[i].tip.x - mid_x),
+            scale * (points[i].tip.x - mid_x),
             model->surface.draw_z_mm +
                 (model->surface.hover_z_mm - model->surface.draw_z_mm) * fraction
         };
