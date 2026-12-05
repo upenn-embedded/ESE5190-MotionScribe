@@ -1,6 +1,6 @@
 # Adeept V4 geometry and calibration
 
-The mechanical profiles use a table-based frame and a four-axis model. `motionscribe-v4-mechanical-roll` selects wrist roll during drawing. `motionscribe-v4-mechanical-fixed` uses zero roll with the same geometry, Home, and paper settings. Both profiles build with PWM disabled by default. The [developer guide](Note.md) covers APIs, commands, and the conditions for enabling PWM.
+The formal four-axis preset uses the tabletop reference frame and enables PWM. See [the internal guide](Note.md) for build, calibration and deployment details.
 
 ## Coordinates and Home
 
@@ -58,4 +58,4 @@ Values are in µs. The old mapping used signs −, −, + for S1–S3 in its hor
 
 ## Preset verification
 
-The production-rule host regression passed nine preset paths, multi-stroke handwriting, and 19,655 abort-return starts. The MIT preset is ID 10 and uses 1,830 replay frames. See the [current verification summary](Note.md#f-当前验证结果与联调配置) for configuration and hardware checks.
+The production-rule host regression passed nine preset paths, multi-stroke handwriting, and 19,658 abort-return starts. The MIT preset is ID 10 and uses 1,830 replay frames. See the [current verification summary](Note.md#f-当前验证结果与联调配置) for configuration and hardware checks.

@@ -1,0 +1,6 @@
+/simulation/.conda/
+/simulation/.mamba/
+/simulation/.tools/
+/simulation/.micromamba.tar.bz2
+**/__pycache__/
+**/.venv/

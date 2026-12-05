@@ -17,19 +17,11 @@ file(GLOB GNU_TOOLCHAIN_BIN_DIRS LIST_DIRECTORIES TRUE
 list(SORT GNU_TOOLCHAIN_BIN_DIRS)
 list(REVERSE GNU_TOOLCHAIN_BIN_DIRS)
 
-set(ARM_GNU_BIN "")
-foreach(candidate IN LISTS GNU_TOOLCHAIN_BIN_DIRS)
-    if(EXISTS "${candidate}/arm-none-eabi-gcc.exe")
-        set(ARM_GNU_BIN "${candidate}")
-        break()
-    endif()
-endforeach()
-
-if(NOT ARM_GNU_BIN)
-    message(FATAL_ERROR
-        "ST's GNU Arm toolchain was not found. Install the gnu-tools-for-stm32 bundle.")
-endif()
-
-set(CMAKE_C_COMPILER "${ARM_GNU_BIN}/arm-none-eabi-gcc.exe")
-set(CMAKE_ASM_COMPILER "${ARM_GNU_BIN}/arm-none-eabi-gcc.exe")
-set(CMAKE_OBJCOPY "${ARM_GNU_BIN}/arm-none-eabi-objcopy.exe")
+find_program(MOTIONSCRIBE_ARM_GCC NAMES arm-none-eabi-gcc
+    HINTS ${GNU_TOOLCHAIN_BIN_DIRS} REQUIRED)
+get_filename_component(ARM_GNU_BIN "${MOTIONSCRIBE_ARM_GCC}" DIRECTORY)
+find_program(MOTIONSCRIBE_ARM_OBJCOPY NAMES arm-none-eabi-objcopy
+    HINTS "${ARM_GNU_BIN}" REQUIRED)
+set(CMAKE_C_COMPILER "${MOTIONSCRIBE_ARM_GCC}")
+set(CMAKE_ASM_COMPILER "${MOTIONSCRIBE_ARM_GCC}")
+set(CMAKE_OBJCOPY "${MOTIONSCRIBE_ARM_OBJCOPY}")

@@ -3,21 +3,22 @@ project(motionscribe_host_tests LANGUAGES C)
 
 include(CTest)
 include("../../cmake/v4-surface.cmake")
-set(MOTIONSCRIBE_PHASE2_MODE "0" CACHE STRING
+set(MOTIONSCRIBE_PHASE2_MODE "3" CACHE STRING
     "0: baseline, 1: transition audit, 2: mechanical Home fixed, 3: mechanical Home with Roll")
 if(NOT MOTIONSCRIBE_PHASE2_MODE MATCHES "^[0123]$")
     message(FATAL_ERROR "MOTIONSCRIBE_PHASE2_MODE must be 0, 1, 2 or 3")
 endif()
 include("../../cmake/ray-core.cmake")
+include("../../motion/sources.cmake")
 
-add_library(v4_model STATIC ../../app/v4_kinematics.c ../../app/v4_coordination.c "${RAY_CORE}/Src/kinematics.c")
+add_library(v4_model STATIC ${MOTIONSCRIBE_MODEL_SOURCES} ${MOTIONSCRIBE_RAY_MODEL})
 target_include_directories(v4_model PUBLIC ../../app "${RAY_CORE}/Inc")
 target_compile_features(v4_model PUBLIC c_std_11)
 target_compile_definitions(v4_model
     PRIVATE MOTIONSCRIBE_V4_1472_GEOMETRY
     PUBLIC MOTIONSCRIBE_PHASE2_MODE=${MOTIONSCRIBE_PHASE2_MODE}
         ${v4_surface_definitions})
-option(MOTIONSCRIBE_TEST_PRODUCTION_LIMITS "Use the formal PWM-on model checks in Host tests" OFF)
+option(MOTIONSCRIBE_TEST_PRODUCTION_LIMITS "Use the formal PWM-on model checks in Host tests" ON)
 if(NOT MOTIONSCRIBE_TEST_PRODUCTION_LIMITS)
     target_compile_definitions(v4_model PRIVATE MOTIONSCRIBE_DISABLE_SERVO_PWM)
 endif()
@@ -33,10 +34,8 @@ if(NOT MSVC)
     target_link_libraries(v4_model PUBLIC m)
 endif()
 
-add_library(v4_planner STATIC
-    ../../app/hover_plan.c
-    "${RAY_CORE}/Src/path_planner.c"
-    "${RAY_CORE}/Src/preset_library.c")
+add_library(v4_planner STATIC ${MOTIONSCRIBE_PLANNER_SOURCE}
+    ${MOTIONSCRIBE_RAY_PLANNER} ${MOTIONSCRIBE_RAY_PRESETS})
 target_link_libraries(v4_planner PUBLIC v4_model)
 target_compile_definitions(v4_planner PUBLIC MOTIONSCRIBE_PREIK_CAPTURE MOTIONSCRIBE_HOST_PHASE_TRACE)
 
@@ -46,7 +45,7 @@ target_link_libraries(kinematics_test PRIVATE v4_model)
 add_executable(trajectory_test trajectory_test.c)
 target_link_libraries(trajectory_test PRIVATE v4_planner)
 
-add_executable(protocol_test protocol_test.c ../../app/motion_task.c ../../app/wire_task_data.c)
+add_executable(protocol_test protocol_test.c ../../app/motion_task.c ../../protocol/wire_task_data.c)
 target_include_directories(protocol_test PRIVATE mocks "${RAY_CORE}/Src")
 target_link_libraries(protocol_test PRIVATE v4_planner)
 

@@ -10,9 +10,9 @@
 
 | 内容 | 帧数 | 名义回放 |
 |---|---:|---:|
-| HAPPY | 871 | 17.4 s |
+| HAPPY | 874 | 17.46 s |
 | 手写 L 测试样本 | 456 | 9.1 s |
-| THINKING | 993 | 19.84 s |
+| THINKING | 994 | 19.86 s |
 | MIT | 1,830 | 36.58 s |
 
 彩排时先确认安全起始姿态、悬空 Home 和回程，再放纸验证书写方向、落笔和中止。
@@ -47,6 +47,8 @@ Pi 的 `GET_STATUS = COMPLETED` 表示**轨迹规划完成并已发布**。执�
 
 ## C. 使用现有模块
 
+驱动寄存器实现位于 drivers/，协议实现位于 protocol/。公共头文件和既有运动实现保留在 app/，供现有团队链接及本地工具引用。motion/sources.cmake 统一 ARM 与 Host 的模型和规划源文件。
+
 ### 坐标、角度和数据类型
 
 - **输入坐标**用原始像素。手写和自定义路径使用 `StrokeRecord {x, y, stroke_id}`，同一笔的点连续排列。预设的 `PresetXY` 在库内以 1/64 像素存储，由 `preset_tip()` 换算。Pi 保持发送原始尺度。
@@ -61,8 +63,8 @@ Pi 的 `GET_STATUS = COMPLETED` 表示**轨迹规划完成并已发布**。执�
 | **坐标转换和缩放** [`plan_xy()`、`build_replay()`](app/hover_plan.c) | 内部函数，由 `hover_plan()` 调用。先取 Ray 的 IK 前路径，再统一做 XY 缩放与居中，落笔与抬笔高度由纸面配置决定。 | 改方向或居中方式时。字体大小直接改缩放参数。 |
 | **任务管理** [实现](app/motion_task.c) | Ray 协议调用 `motion_command()` 交接任务，主循环调用 `motion_task_service(poll)` 规划并发布帧，进度及错误写入 `g_motion`。常见拒绝包括 `MOTION_BUSY`、`BAD_TASK_STATE`、`BAD_PRESET_ID`。 | 改输入交接、状态或规划节奏时。 |
 | **Replay / B1** [接口](app/replay.h) · [实现](app/replay.c) | `replay_init()` 求当前 Home 帧。`replay_reserve()` 后使用 `replay_staging()`，规划成功后 `replay_publish(count)`。`replay_service()` 处理按键和帧时钟。首次 B1 下发 Home；后续 B1 可取消未开始任务，书写中则触发回程。 | 改 B1、LD2、回放或缓冲区释放时序时。 |
-| **PWM 驱动** [接口](app/servo_pwm.h) · [实现](app/servo_pwm.c) | `servo_pwm_init()` 配置定时器。`servo_pwm_take_frame_tick()` 在 TIM3 更新且两组计数器均处于前 4 ms 窗口时返回真。`servo_pwm_set_pose(joints, wrist_us)` 把前三轴和 S4 写入 CCR 预装载寄存器。底层信任调用方脉宽，正式运动走任务与回放入口。 | 改引脚、定时器或 PWM 时序时。 |
-| **I²C 通信** [目标端](app/i2c_target.c) · [Ray 依赖](cmake/ray-core.cmake) | I²C1 负责字节收发与总线恢复。`wire_request()` 校验 64 字节消息（CRC16-CCITT-FALSE），转交任务层并填充应答。`wire_tick()` 检查接收超时。 | 改总线行为时。协议字段变更需和 Pi 端一起验证。 |
+| **PWM 驱动** [接口](app/servo_pwm.h) · [实现](drivers/servo_pwm.c) | `servo_pwm_init()` 配置定时器。`servo_pwm_take_frame_tick()` 在 TIM3 更新且两组计数器均处于前 4 ms 窗口时返回真。`servo_pwm_set_pose(joints, wrist_us)` 把前三轴和 S4 写入 CCR 预装载寄存器。底层信任调用方脉宽，正式运动走任务与回放入口。 | 改引脚、定时器或 PWM 时序时。 |
+| **I²C 通信** [目标端](drivers/i2c_target.c) · [Ray 依赖](cmake/ray-core.cmake) | I²C1 负责字节收发与总线恢复。`wire_request()` 校验 64 字节消息（CRC16-CCITT-FALSE），转交任务层并填充应答。`wire_tick()` 检查接收超时。 | 改总线行为时。协议字段变更需和 Pi 端一起验证。 |
 | **机械标定** [配置](app/v4_calibration_config.h) | 机械 profile 启动时读取尺寸、参考角、参考脉宽、带符号斜率和三组限位。PWM 已启用时，配置校验失败会阻止执行。 | 实测尺寸、舵机映射、安全窗、纸面或压力后。 |
 
 ### 场景 1 · 从 XYZ 求角度和 PWM
@@ -150,7 +152,7 @@ static MotionStatus check_job(bool use_mit)
 | `V4_WRITING_MM_PER_PIXEL`、`V4_WRITING_CENTER_X_MM` | 0.124959 mm/输入像素、156 mm | 配置头。统一三倍尺寸及前后居中。 | MIT 约 45 × 12.2 mm，手写比例、方向和全部预设。 |
 | `V4_PAPER_Z_MM`、`V4_PEN_PRELOAD_MM`、`V4_PEN_LIFT_MM`、`V4_TRANSIT_CLEARANCE_MM` | 75 / 0 / 5 / 10 mm | 配置头。`draw_z = paper_z - preload`，`hover_z = paper_z + lift`，`transit_z = paper_z + clearance`。 | 测桌面基准、抬落笔、转场及接触力。负落笔 Z 表示虚拟未压缩笔尖位置。 |
 | `V4_SPRING_STROKE_MM`、`V4_*_RADIUS_MM`、`V4_RIGID_EXTENSION_MM` | 有效弹簧行程及刚体外廓（mm），当前为待测占位 NaN | 配置头。限制轴向压缩，给连杆和笔夹做净空检查。 | 确认有效弹簧行程和笔夹净空，检查抬笔及 B1 回程。 |
-| S1/S4 运动分配 | Yaw 变化代价 7.0，Roll 变化代价 8.0 | [`v4_path_solve()`](app/v4_coordination.c) 的 cost；其余项约束 Pitch 变化、Roll 偏离零位和笔倾角。 | 与固定腕做 A/B，比较 S1 行程、反向、笔尖误差和压力。 |
+| S1/S4 运动分配 | Yaw 变化代价 9.0，Roll 变化代价 8.0 | [`v4_path_solve()`](app/v4_coordination.c) 的 cost；其余项约束 Pitch 变化、Roll 偏离零位和笔倾角。 | 比较 S1 行程、反向、笔尖误差和压力。 |
 | `MOTIONSCRIBE_CONTACT_TILT_DEG`、`V4_LIFT_TILT_DEG`、`V4_TRANSIT_TILT_DEG`、`V4_WRIST_ROLL_CAP_DEG`、`V4_ROLL_SEARCH_STEP_DEG` | 25 / 30 / 35 / 12 / 3° | 配置头。依次为落笔与书写、抬笔、转场、Roll 上限，以及书写路点相对上一 Roll 的搜索步幅。 | 预设、回程、压力及 Roll 实际贡献。 |
 | 书写速度规划 | 连续 DRAW 段按弧长前后向 Lookahead；Ray `stop` 点速度为零，最大速度 8 mm/s、加速度 16 mm/s²、单轴 10°/s。 | [`hover_plan.c`](app/hover_plan.c)；参数见 [`v4_motion_profile_config.h`](app/v4_motion_profile_config.h)。每 20 ms 采 Cartesian 目标并重算四轴 IK；保留原始 Ray 路径和 2 µs 每帧保护。 | 核对 TCP 量化误差、关节速度、转角减速和 5,000 帧容量。 |
 | 非书写移动 | 其余段仍按最多 0.40 mm 和 2 µs/轴/帧约束插帧。 | [`move_tip()`、`append_frames()`](app/hover_plan.c)。 | 抬笔、转场、回 Home 和回程余量。 |
@@ -171,7 +173,7 @@ static MotionStatus check_job(bool use_mit)
 
 需要 Git、CMake 3.25+、STM32Cube 的 Ninja、ARM GCC、STM32F4 Device Family Pack 和 CMSIS 依赖。[Ray 配置](cmake/ray-core.cmake) 从本地 Git 对象提取提交 `7760674fc3a4ceb524f68e0ce46f33820c9fb640` 的协议、规划器和预设。缺少对象时先运行 `git fetch origin ray`。工具链和 pack 目录可通过 `CUBE_BUNDLE_PATH` 和 `CMSIS_PACK_ROOT` 指定。
 
-从仓库根目录运行。若 CMake 已在 PATH 上，可把 `& $cmake` 换成 `cmake`；安装了其他版本时，使用本机的实际路径。
+从仓库根目录运行。若 CMake 已在 PATH 上，可把 `& $cmake` 换成 `cmake`；安装了其他版本时，使用本机的实际路径。将 Ninja 加入 PATH；若 ARM GCC 不在 PATH，则从 STM32Cube 工具包目录发现。
 
 ~~~powershell
 Set-Location FangDong/STM32F411RE_BareMetal
@@ -179,20 +181,14 @@ $cmake = Join-Path $env:LOCALAPPDATA 'stm32cube\bundles\cmake\4.4.0+st.1\bin\cma
 
 & $cmake --preset motionscribe-v4-mechanical-roll
 & $cmake --build --preset motionscribe-v4-mechanical-roll
-& $cmake --preset motionscribe-v4-mechanical-fixed
-& $cmake --build --preset motionscribe-v4-mechanical-fixed
 ~~~
 
 | 用途 | Configure / Build preset | ELF（相对本目录） |
 |---|---|---|
 | 正式四轴联调，PWM 默认开启 | `motionscribe-v4-mechanical-roll` | `build/motionscribe-v4-mechanical-roll/motionscribe_hover.elf` |
-| 固定腕 A/B 对照，PWM 默认关闭 | `motionscribe-v4-mechanical-fixed` | `build/motionscribe-v4-mechanical-fixed/motionscribe_hover.elf` |
-| 旧 Home 协同 Roll 预览，PWM 关闭 | `motionscribe-v4-compat-roll-preview` | `build/motionscribe-v4-compat-roll-preview/motionscribe_hover.elf` |
 | 示波器测四路 PWM | `pwm-scope` | `build/pwm-scope/motionscribe_pwm_scope.elf` |
 | S1/S2/S3 单轴行程工具 | `pwm-scope` / `pwm-travel` | `build/pwm-scope/motionscribe_pwm_travel_s{1,2,3}.elf` |
 
-`motionscribe-v4-1472` 和 `motionscribe-v4-extended` 使用旧坐标和 Home，默认打开 PWM，供旧版兼容用途。`motionscribe-v4-transition-review` 是 PWM-off 的旧回程窗口审查配置。
-`motionscribe-v4-compat-roll` 是显式 PWM-on 候选；当前 S4 斜率和安全行程未完整确认，配置头将其保持在编译保护内。先用 `motionscribe-v4-compat-roll-preview` 做 PWM-off 数值检查。
 
 ### 主机回归
 
@@ -231,9 +227,9 @@ $out = 'build/host-phase2-3'
 
 ## F. 当前验证结果与联调配置
 
-正式规则下九种预设、多笔画手写及 9 个零预压接触点通过。Host 验证了 19,655 个中止回程起点。MIT 为 ID 10，共 1,830 帧，最大书写 TCP 数值误差 0.280 mm，落笔阶段最大倾角 5.82°。测试结果是模型和 PWM 命令的数值结果。独立运动学测试受 Windows 应用控制拦截，轨迹测试内的 81 点运动学检查通过。
+正式规则下九种预设、多笔画手写及 9 个零预压接触点通过。Host 验证了 19,658 个中止回程起点。MIT 为 ID 10，共 1,830 帧，最大书写 TCP 数值误差 0.280 mm，落笔阶段最大倾角 5.82°。测试结果是模型和 PWM 命令的数值结果。独立运动学测试受 Windows 应用控制拦截，轨迹测试内的 81 点运动学检查通过。
 
-手写和预设共用三倍缩放、180°方向修正及 75 mm 纸面。DRAW 段按弧长做前后向 Lookahead，在停点之间按 20 ms 采样并重新求四轴 IK。轨迹规划成功后直接发布。逐起点回程检查在 Host 执行，MCU 只在 B1 中止时规划一次回程。
+手写和预设共用三倍缩放及 75 mm 纸面。演示观察方向下，屏幕向右对应机械 +Y，上下映射沿用原设置。DRAW 段按弧长做前后向 Lookahead，在停点之间按 20 ms 采样并重新求四轴 IK。轨迹规划成功后直接发布。逐起点回程检查在 Host 执行，MCU 只在 B1 中止时规划一次回程。
 
 S1–S4 正式 PWM 窗口分别为 1294–1683、1309–2134、1137–1533 和 1317–1583 µs。Home 指令为 1472 / 1486 / 1164 / 1450 µs。
 
@@ -261,7 +257,7 @@ S1–S4 正式 PWM 窗口分别为 1294–1683、1309–2134、1137–1533 和 1
 | 现象 | 已知情况或可能原因 | 去哪里看，怎么验证 |
 |---|---|---|
 | 新 Home 或路径超出旧软件窗 | 历史参考姿态在新模型中为 (150, 0, 104) mm。九预设正常及逐帧中止需求为 S1 1294–1683、S2 1486–2134、S3 1137–1533、S4 1317–1583 µs。旧 S2/S3 宽窗为 1375–1585、990–1315 µs。 | [配置](app/v4_calibration_config.h) 和 [映射](app/v4_coordination.c)。实测 S2/S3 的角度方向、零点和比例，核对实体 Home 后重算限位余量。860 和 2101 µs 均为外推。 |
-| Home 静止抖动 | 静止时定时器重复同一个目标。供电下陷、PWM 实际波形、支撑、间隙和舵机保持响应均待区分。 | [PWM 驱动](app/servo_pwm.c)。在抖动轴插头相对本地 GND 同时测脉宽及电源，对比悬空和接触纸面。查同步时同时测 D6 和 D9。 |
+| Home 静止抖动 | 静止时定时器重复同一个目标。供电下陷、PWM 实际波形、支撑、间隙和舵机保持响应均待区分。 | [PWM 驱动](drivers/servo_pwm.c)。在抖动轴插头相对本地 GND 同时测脉宽及电源，对比悬空和接触纸面。查同步时同时测 D6 和 D9。 |
 | 笔不落纸、压得过深或笔迹偏移 | 纸面 Z、未压缩笔长、装配偏移、弹簧行程或 Roll 时的接触姿态可能有误差。 | [配置](app/v4_calibration_config.h) 和 [接触补偿](app/v4_coordination.c)。测纸面、自由笔尖、轴向压缩和实际接触力，先验短线和小方框，再验 MIT。 |
 | 提交后等待久或 B1 回程迟缓 | 提交后运行四轴轨迹规划。B1 中止后生成一次回程。正式版本的板端耗时待实测。 | [任务](app/motion_task.c) / [回放](app/replay.c)。分别量提交到结果、B1 去抖后到首个回程 PWM 的时间，记录输入和帧数。 |
 | `PING` 超时、`BUSY` 或规划报错 | 通信、协议状态和回放缓冲区分别影响结果。 | 查 SDA/SCL、电平和共地，查看 `g_i2c_report`、`g_motion` 和 `g_replay`。确认是否需要 `ACK_RESULT`、是否仍在执行，并区分容量、坐标、姿态及脉宽错误。 |
@@ -269,5 +265,5 @@ S1–S4 正式 PWM 窗口分别为 1294–1683、1309–2134、1137–1533 和 1
 ## H. 后续优先级
 
 - **P0** · 实测四轴映射、Home 和安全行程，测纸面与弹簧。用实测参数跑完整回归，完成 PWM 启用检查，再验证悬空 Home、MIT 落纸和书写中 B1 回程。
-- **P1** · 根据实体笔迹做固定腕与四轴 A/B，调整 S1/S4 分配、倾角和压力。根据示波器及实测轨迹定位抖动、速度和加速度问题。测量并优化规划与 B1 响应时间。
+- **P1** · 根据实体笔迹调整 S1/S4 分配、倾角和压力。根据示波器及实测轨迹定位抖动、速度和加速度问题。测量并优化规划与 B1 响应时间。
 - **P2** · 根据校准记录完善采样工具。实测显示性能需要改进时再优化轨迹规划，并补充可区分限位、净空和容量的错误反馈。

@@ -1,1 +1,11 @@
 /build/
+/CMakeUserPresets.json
+/tests/host/CMakeUserPresets.json
+/.metadata/
+__pycache__/
+.venv/
+*.log
+*.elf
+*.hex
+*.map
+*.su

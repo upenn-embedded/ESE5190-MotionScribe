@@ -1,15 +1,73 @@
-# MotionScribe · STM32 controller
+# MotionScribe STM32 Controller
 
-The Raspberry Pi sends handwriting or a preset ID over I²C. The STM32 NUCLEO-F411RE plans the pen path, checks the trajectory and B1 returns, then replays four servo targets on a 20 ms frame clock.
+MotionScribe renders touchscreen handwriting and nine presets with a four-axis pen arm. The Raspberry Pi sends a task over I²C. The NUCLEO-F411RE plans the complete trajectory and replays four calibrated servo commands every 20 ms.
 
-The current integration preset is `motionscribe-v4-mechanical-roll`. It uses four-axis IK, active wrist roll, mechanical Home, and the same 3× scale for presets and handwriting. Its PWM pins are held low while physical calibration is pending. The compatibility Roll PWM-on preset is also compile-gated until the S4 slope and safe travel are confirmed. The `motionscribe-v4-mechanical-fixed` preset uses the same geometry with zero commanded roll for comparison.
+## Hardware and coordinates
 
-| Start here | What you will find |
-|---|---|
-| [中文开发指南](STM32F411RE_BareMetal/Note.md) | Workflow, API examples, parameter tuning, build commands, and bench procedures |
-| [Arm model and calibration](STM32F411RE_BareMetal/ARM_MODEL.md) | Geometry, Home, legacy calibration references, and preset verification |
-| [Build presets](STM32F411RE_BareMetal/CMakePresets.json) | Integration, fixed-wrist, and independent PWM bench targets |
-| [Firmware entry point](STM32F411RE_BareMetal/app/main.c) | Board startup, replay, communication service, and planning |
-| [Host regressions](STM32F411RE_BareMetal/tests/host/CMakeLists.txt) | Kinematics, trajectory and return checks, protocol, and B1 state machine |
+| Interface | Board pin | Peripheral |
+|---|---|---|
+| S1 base yaw | D9 / PC7 | TIM3 CH2 |
+| S2 shoulder pitch | D6 / PB10 | TIM2 CH3 |
+| S3 elbow pitch | D5 / PB4 | TIM3 CH1 |
+| S4 forearm roll | D3 / PB3 | TIM2 CH2 |
+| Pi I²C, address 0x42 | PB8 / PB9 | I2C1 |
+| B1 user button | PC13 | GPIO |
 
-Open `FangDong/` as a workspace folder to use the checked-in VS Code CMake and ST-LINK settings. The default debug configuration points to the PWM-off four-axis ELF. For STM32CubeIDE, follow the [developer guide](STM32F411RE_BareMetal/Note.md#e-构建测试与运行).
+The tabletop is Z=0. Center the drawing at **(156, 0, 75) mm**, measured from the base yaw axis. Paper, draw, hover and transit heights are 75, 75, 80 and 85 mm. The 73 mm pen model uses zero commanded preload. [Geometry and calibration](STM32F411RE_BareMetal/ARM_MODEL.md)
+
+## Architecture and APIs
+
+Pi → I²C ISR → protocol/task parser → Ray path planning → Cartesian Lookahead → four-axis IK and PWM quantization → 20 ms replay → servos.
+
+- The driver implementation resides in [drivers](STM32F411RE_BareMetal/drivers). [protocol](STM32F411RE_BareMetal/protocol) wraps the pinned Ray wire implementation. The main loop and task ownership live in [app](STM32F411RE_BareMetal/app).
+- [motion/sources.cmake](STM32F411RE_BareMetal/motion/sources.cmake) selects the same model and planner sources for ARM and Host. Existing source and public header paths under `app/` support the optional analysis tools and existing team links.
+- Initialize `V4PathModel` with `v4_path_model_init()`. Use `v4_joint_fk()` or `v4_joint_ik()` with TCP in millimeters and angles in radians. `v4_path_solve()` accepts the prior PWM frame and a motion phase, and produces four pulse widths in microseconds.
+- `hover_plan()` accepts handwriting or a preset plus a caller-owned frame buffer. It returns status, frame count and stroke count. Serialize all trajectory and return-planning calls, including calls made from callbacks. The planner shares scratch storage and is not reentrant. Use the output only after `MOTION_OK`. [API examples and state model](STM32F411RE_BareMetal/Note.md#c-使用现有模块)
+
+## Repository structure
+
+~~~text
+FangDong/
+├── README.md
+└── STM32F411RE_BareMetal/
+    ├── app/         Entry, task and replay, public headers, motion and calibration
+    ├── drivers/     STM32 clock, GPIO, I²C and PWM
+    ├── protocol/    Wire task adapter
+    ├── motion/      Shared ARM and Host source manifest
+    ├── platform/    MCU platform startup support
+    ├── cmake/       Toolchain, pinned Ray extraction and Host options
+    ├── tests/       Host regressions and independent PWM diagnostics
+    ├── docs/        Mechanical diagrams
+    ├── Note.md     Internal guide in Chinese
+    └── ARM_MODEL.md   Geometry and calibration reference
+~~~
+
+
+## Build from a clone
+
+Use a normal Git clone with the Ray branch available. The build extracts Ray Core at commit `7760674fc3a4ceb524f68e0ce46f33820c9fb640` from Git. Install CMake 3.25+, Ninja, ARM GNU Toolchain, and the ST STM32F4 Device Family Pack with the STM32Cube pack manager. The release was built with ST STM32F4 DFP 1.2.0. Add Ninja and `arm-none-eabi-gcc` to PATH, or set `CUBE_BUNDLE_PATH` for the ST compiler bundle. Set `CMSIS_PACK_ROOT` for a nondefault pack location. CMake downloads hash-checked CMSIS Core 5.9.0 and ST CMSIS Device F4 2.6.11.
+
+~~~powershell
+git clone https://github.com/upenn-embedded/ESE5190-MotionScribe.git
+Set-Location ESE5190-MotionScribe
+git fetch origin ray
+Set-Location FangDong/STM32F411RE_BareMetal
+cmake --preset motionscribe-v4-mechanical-roll
+cmake --build --preset motionscribe-v4-mechanical-roll
+~~~
+
+Output is `build/motionscribe-v4-mechanical-roll/motionscribe_hover.elf`. In STM32CubeIDE, use an STM32 C/C++ debug launch with ST-LINK/SWD and select this ELF in both Main and Startup. Verify the download and resume the MCU. See the [internal guide](STM32F411RE_BareMetal/Note.md) for bench procedures and assembly checks.
+
+## Host verification and extension
+
+Use a native C compiler. The Host defaults exercise the formal four-axis rules. Multi-config generators such as Visual Studio use the Release option below.
+
+~~~powershell
+cmake -S tests/host -B build/host
+cmake --build build/host --config Release
+ctest --test-dir build/host -C Release --output-on-failure
+~~~
+
+The suite covers FK/IK, direction, presets, handwriting, PWM limits, Home, protocol boundaries, B1 and abort returns. Host tests establish software behavior. Installed servo motion, pen contact and clearance require hardware confirmation.
+
+For operation, start from the verified safe posture and press B1 to command Home. Submit a preset or handwriting from the Pi. During replay, B1 cancels the pending path and plans one return from the last commanded frame. Start the next task after Home. Adjust geometry and motion limits through the [calibration](STM32F411RE_BareMetal/app/v4_calibration_config.h) and [motion profile](STM32F411RE_BareMetal/app/v4_motion_profile_config.h) headers, and rerun the full Host suite before flashing.

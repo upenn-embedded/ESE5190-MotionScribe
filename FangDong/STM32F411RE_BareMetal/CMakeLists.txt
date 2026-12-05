@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 project(nucleo_f411re_baremetal LANGUAGES C ASM)
 
-set(MOTIONSCRIBE_PHASE2_MODE "0" CACHE STRING
+set(MOTIONSCRIBE_PHASE2_MODE "3" CACHE STRING
     "0: baseline, 1: transition audit, 2: mechanical Home fixed, 3: mechanical Home with Roll")
 if(NOT MOTIONSCRIBE_PHASE2_MODE MATCHES "^[0123]$")
     message(FATAL_ERROR "MOTIONSCRIBE_PHASE2_MODE must be 0, 1, 2 or 3")
@@ -114,14 +114,14 @@ function(add_nucleo_firmware target entry_point)
 endfunction()
 if(BUILD_PWM_SCOPE_TEST)
     add_nucleo_firmware(motionscribe_pwm_scope tests/bench/pwm_scope_main.c)
-    target_sources(motionscribe_pwm_scope PRIVATE app/board.c app/servo_pwm.c)
+    target_sources(motionscribe_pwm_scope PRIVATE drivers/board.c drivers/servo_pwm.c)
     target_include_directories(motionscribe_pwm_scope PRIVATE app)
 
     foreach(joint RANGE 1 3)
         set(target "motionscribe_pwm_travel_s${joint}")
         add_nucleo_firmware(${target} tests/bench/pwm_travel_main.c)
         set_target_properties(${target} PROPERTIES EXCLUDE_FROM_ALL TRUE)
-        target_sources(${target} PRIVATE app/board.c app/servo_pwm.c)
+        target_sources(${target} PRIVATE drivers/board.c drivers/servo_pwm.c)
         target_include_directories(${target} PRIVATE app)
         target_compile_definitions(${target} PRIVATE PWM_TRAVEL_JOINT=${joint})
     endforeach()
@@ -129,26 +129,26 @@ endif()
 
 if(BUILD_MOTIONSCRIBE_APP)
     include(cmake/ray-core.cmake)
+    include(motion/sources.cmake)
     add_nucleo_firmware(motionscribe_hover app/main.c)
     target_sources(motionscribe_hover PRIVATE
-        app/board.c
-        app/i2c_target.c
+        drivers/board.c
+        drivers/i2c_target.c
         app/motion_task.c
-        app/hover_plan.c
-        app/v4_kinematics.c
-        app/v4_coordination.c
+        ${MOTIONSCRIBE_PLANNER_SOURCE}
+        ${MOTIONSCRIBE_MODEL_SOURCES}
         app/replay.c
-        app/servo_pwm.c)
+        drivers/servo_pwm.c)
     target_include_directories(motionscribe_hover PRIVATE app)
     target_compile_options(motionscribe_hover PRIVATE
         "$<$<COMPILE_LANGUAGE:C>:-O2;-fstack-usage>")
     target_compile_definitions(motionscribe_hover PRIVATE
         MOTIONSCRIBE_PREIK_CAPTURE MOTIONSCRIBE_PHASE2_MODE=${MOTIONSCRIBE_PHASE2_MODE})
     target_sources(motionscribe_hover PRIVATE
-        app/wire_task_data.c
-        "${RAY_CORE}/Src/path_planner.c"
-        "${RAY_CORE}/Src/kinematics.c"
-        "${RAY_CORE}/Src/preset_library.c")
+        protocol/wire_task_data.c
+        ${MOTIONSCRIBE_RAY_PLANNER}
+        ${MOTIONSCRIBE_RAY_MODEL}
+        ${MOTIONSCRIBE_RAY_PRESETS})
     target_include_directories(motionscribe_hover PRIVATE "${RAY_CORE}/Inc" "${RAY_CORE}/Src")
     target_link_libraries(motionscribe_hover PRIVATE m)
     if(MOTIONSCRIBE_COMPAT_ROLL)
