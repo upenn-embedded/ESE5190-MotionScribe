@@ -11,15 +11,19 @@ MotionScribe turns touchscreen sketches and saved patterns into ink on paper. At
 
 *Figure 1. The final MotionScribe drawing system.*
 
+<img src="motionscribe_handwriting_demo.png" alt="Handwriting interface next to the MotionScribe arm drawing on paper" width="660">
+
+*Figure 2. The touchscreen handwriting interface and the arm drawing on paper.*
+
 <img src="motionscribe_team_photo.jpg" alt="The MotionScribe team with the drawing arm after Demo Day" width="700">
 
-*Figure 2. The MotionScribe team with the drawing arm following the final demonstration.*
+*Figure 3. The MotionScribe team with the drawing arm following the final demonstration.*
 
 ## System Architecture and Core Algorithm Pipeline
 
 ![Core algorithm pipeline from touchscreen input and preset selection through on-device planning to physical drawings](assets/figures/motionscribe_core_architecture.svg)
 
-*Figure 3. The Pi prepares input for the shared STM32 pipeline. The stages refine stroke geometry, timed motion, and joint commands before replay.*
+*Figure 4. The Pi prepares input for the shared STM32 pipeline. The stages refine stroke geometry, timed motion, and joint commands before replay.*
 
 ### Software Architecture Highlights
 
@@ -86,7 +90,7 @@ The tables trace the eleven Proposal requirements and identify the evidence for 
 
 ![Overlay of original handwriting and STM32 pre-IK drawing geometry](MVP_Demo/preik_handwriting_result/overlay.png)
 
-*Figure 4. An archived STM32 pre-IK capture overlaid with the original handwriting in paper coordinates. The overlay shows planned geometry for a five-stroke sample.*
+*Figure 5. An archived STM32 pre-IK capture overlaid with the original handwriting in paper coordinates. The overlay shows planned geometry for a five-stroke sample.*
 
 ## Engineering Challenges and Solutions
 
