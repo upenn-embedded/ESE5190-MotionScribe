@@ -71,3 +71,7 @@ replayStroke.addEventListener("click", () => {
   void strokeDemo.offsetWidth;
   strokeDemo.classList.add("is-replaying");
 });
+
+strokeDemo.querySelector("li:last-child .stroke-ink").addEventListener("animationend", () => {
+  strokeDemo.classList.remove("is-replaying");
+});
