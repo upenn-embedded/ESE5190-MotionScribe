@@ -1,16 +1,12 @@
 # MotionScribe — Final Project
 
-**An Interactive Robotic Art System**
+**Creativity in motion.**
 
-Turn your sketches, ideas, and interactions into real artwork.
+Interactive Creative Robotics
 
-ESE 5190 — Smart Devices · University of Pennsylvania
+**Team 08 — Infinity** · Fangdong Yuan · Haoyu Shi · Ray Lin
 
-Fangdong Yuan · Haoyu Shi · Ray Lin · October 25, 2026
-
-**Team Number:** 8
-
-**Team Name:** MotionScribe
+University of Pennsylvania · ESE 5190 Smart Devices · Fall 2026
 
 | Team Member Name | Email Address                  |
 | ---------------- | ------------------------------ |

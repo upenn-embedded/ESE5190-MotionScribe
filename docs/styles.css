@@ -373,6 +373,24 @@ body:has(#lightbox[open]) { overflow: hidden; }
 .art-image img { width: 100%; height: 100%; min-height: 480px; aspect-ratio: 1.38; object-fit: cover; object-position: 57% 52%; }
 .art-image figcaption { position: absolute; bottom: 14px; right: 14px; color: var(--ink); background: var(--paper); padding: 6px 10px; font-size: .73rem; font-weight: 650; }
 .art-hero .project-signature { border-color: #d8dbcf; }
+.project-signature p { margin: 0; }
+.project-signature p:last-child { text-align: right; }
+.project-signature span { display: block; font-size: .75rem; font-weight: 450; }
+.project-signature a { color: var(--accent); font-weight: 650; }
+.team-contact { display: inline-block; margin-top: .32rem; color: var(--accent); font-size: .86rem; overflow-wrap: anywhere; }
+.infinity-story { display: flex; align-items: center; gap: 18px; max-width: 43rem; margin-top: clamp(22px, 4vw, 48px); padding-block: 14px; border-top: 1px solid var(--line); }
+.infinity-story h3 { font-size: 1.18rem; letter-spacing: -.02em; }
+.infinity-story p { margin-top: 4px; color: var(--muted); font-size: .9rem; }
+.infinity-story svg { flex: 0 0 48px; height: 48px; fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; transform: rotate(90deg); }
+.footer-credit { display: grid; flex-basis: 100%; gap: 3px; }
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .infinity-story svg { transition: transform .42s ease; }
+  .infinity-story:not(:hover) svg { transform: rotate(0); }
+}
+@media (max-width: 500px) {
+  .project-signature { gap: 9px 14px; }
+  .project-signature p:last-child { text-align: left; }
+}
 .creative-modes { padding-top: clamp(38px, 5vw, 72px); }
 .creative-modes .section-head { margin-bottom: clamp(22px, 3.5vw, 50px); }
 .prototype-spread { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: clamp(17px, 4vw, 60px); align-items: end; margin-bottom: clamp(36px, 6.5vw, 100px); }
