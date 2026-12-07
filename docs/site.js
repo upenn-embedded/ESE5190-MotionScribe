@@ -26,10 +26,11 @@ header.addEventListener("keydown", (event) => {
 if ("IntersectionObserver" in window) {
   const activeSections = new IntersectionObserver((entries) => {
     const visible = entries.find((entry) => entry.isIntersecting);
-    if (visible) {
-      for (const link of navLinks) {
-        if (link.hash === "#" + visible.target.id) link.setAttribute("aria-current", "location");
-        else link.removeAttribute("aria-current");
+    for (const link of navLinks) {
+      if (visible && link.hash === "#" + visible.target.id) {
+        link.setAttribute("aria-current", "location");
+      } else if (visible || entries.some((entry) => link.hash === "#" + entry.target.id)) {
+        link.removeAttribute("aria-current");
       }
     }
   }, { rootMargin: "-20% 0px -60% 0px" });
@@ -53,3 +54,20 @@ if (typeof lightbox.showModal === "function") {
   });
   lightbox.addEventListener("close", () => enlarged.removeAttribute("src"));
 }
+
+const strokeDemo = document.querySelector("[data-stroke-demo]");
+const replayStroke = strokeDemo.querySelector("[data-replay-stroke]");
+const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function updateMotionControls() {
+  replayStroke.hidden = motionPreference.matches;
+  if (motionPreference.matches) strokeDemo.classList.remove("is-replaying");
+}
+
+updateMotionControls();
+motionPreference.addEventListener("change", updateMotionControls);
+replayStroke.addEventListener("click", () => {
+  strokeDemo.classList.remove("is-replaying");
+  void strokeDemo.offsetWidth;
+  strokeDemo.classList.add("is-replaying");
+});
