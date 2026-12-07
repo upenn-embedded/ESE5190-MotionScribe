@@ -3,11 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="MotionScribe turns touchscreen sketches into real ink on paper. Explore an interactive creative robotics experience built at the University of Pennsylvania.">
+  <meta name="description" content="An interactive creative robotics project designed and engineered by Team 08 — Infinity at the University of Pennsylvania.">
+  <meta name="author" content="Fangdong Yuan, Haoyu Shi, Ray Lin">
   <meta name="theme-color" content="#f5f6f1">
-  <title>MotionScribe | Interactive creative robotics</title>
+  <title>MotionScribe — Creativity in Motion</title>
+  <link rel="canonical" href="https://upenn-embedded.github.io/ESE5190-MotionScribe/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MotionScribe">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://upenn-embedded.github.io/ESE5190-MotionScribe/">
+  <meta property="og:title" content="MotionScribe — Creativity in Motion">
+  <meta property="og:description" content="An interactive creative robotics project designed and engineered by Team 08 — Infinity at the University of Pennsylvania.">
+  <meta property="og:image" content="https://upenn-embedded.github.io/ESE5190-MotionScribe/assets/motionscribe-social.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="MotionScribe, Creativity in motion. Concept visualization of a robot drawing a fern, credited to Team 08 — Infinity.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MotionScribe — Creativity in Motion">
+  <meta name="twitter:description" content="An interactive creative robotics project designed and engineered by Team 08 — Infinity at the University of Pennsylvania.">
+  <meta name="twitter:image" content="https://upenn-embedded.github.io/ESE5190-MotionScribe/assets/motionscribe-social.jpg">
+  <meta name="twitter:image:alt" content="MotionScribe, Creativity in motion. Concept visualization of a robot drawing a fern, credited to Team 08 — Infinity.">
   <link rel="icon" href="./ink-mark.svg?v=lifted-ink" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=ink-motion-2">
+  <link rel="stylesheet" href="./styles.css?v=infinity-1">
   <script src="./site.js?v=ink-motion-1" defer></script>
 </head>
 <body>
@@ -38,7 +56,10 @@
           <figcaption>Concept visualization</figcaption>
         </figure>
       </div>
-      <div class="wrap project-signature"><span>University of Pennsylvania</span><span>ESE 5190 · Fall 2026 · Team 08</span></div>
+      <div class="wrap project-signature">
+        <p>University of Pennsylvania <span>ESE 5190 Smart Devices · Fall 2026</span></p>
+        <p><a href="#team">Team 08 — Infinity</a> <span>Fangdong Yuan · Haoyu Shi · Ray Lin</span></p>
+      </div>
     </section>
 
 
@@ -495,16 +516,23 @@
 
     <section class="section team-section" id="team" aria-labelledby="team-title">
       <div class="wrap">
-        <div class="section-head"><p class="eyebrow">Team 08 · Team Infinity</p><h2 id="team-title">Meet the minds behind it.</h2></div>
+        <div class="section-head"><p class="eyebrow">Team 08 — Infinity</p><h2 id="team-title">Meet the minds behind it.</h2></div>
         <div class="team-grid">
-          <figure class="team-photo"><a class="zoom" href="./assets/team.jpg"><img src="./assets/team.jpg" width="1550" height="1162" alt="The three members of Team 08 with the MotionScribe prototype following Demo Day" loading="lazy"></a><figcaption>MotionScribe team after the final demonstration.</figcaption></figure>
+          <figure class="team-photo"><a class="zoom" href="./assets/team.jpg"><img src="./assets/team.jpg" width="1550" height="1162" alt="Team 08 — Infinity with the MotionScribe prototype following Demo Day" loading="lazy"></a><figcaption>Team 08 — Infinity after the final demonstration.</figcaption></figure>
           <div class="team-credits">
-            <article><h3>Fangdong Yuan</h3><p>V4.0 arm modeling, coordinated IK, Cartesian speed planning, servo mapping, timer PWM and replay. Led arm bring-up and developed simulation and SIL checks.</p></article>
-            <article><h3>Haoyu Shi</h3><p>Pi touchscreen UI, touch and stroke capture, point-budget preprocessing, previews and preset authoring. Contributed to communication integration and pen-holder design.</p></article>
-            <article><h3>Ray Lin</h3><p>STM32 packet handling, adaptive resampling, corner preservation and trajectory processing. Contributed to Pi–STM32 integration and produced pre-IK validation captures.</p></article>
+            <article><h3>Fangdong Yuan</h3><p>V4.0 arm modeling, coordinated IK, Cartesian speed planning, servo mapping, timer PWM and replay. Led arm bring-up and developed simulation and SIL checks.</p><a class="team-contact" href="mailto:fangdong@engineering.upenn.edu" aria-label="Email Fangdong Yuan">fangdong@engineering.upenn.edu</a></article>
+            <article><h3>Haoyu Shi</h3><p>Pi touchscreen UI, touch and stroke capture, point-budget preprocessing, previews and preset authoring. Contributed to communication integration and pen-holder design.</p><a class="team-contact" href="mailto:haoy26@engineering.upenn.edu" aria-label="Email Haoyu Shi">haoy26@engineering.upenn.edu</a></article>
+            <article><h3>Ray Lin</h3><p>STM32 packet handling, adaptive resampling, corner preservation and trajectory processing. Contributed to Pi-STM32 integration and produced pre-IK validation captures.</p><a class="team-contact" href="mailto:linray@engineering.upenn.edu" aria-label="Email Ray Lin">linray@engineering.upenn.edu</a></article>
           </div>
         </div>
         <p class="joint">Fangdong and Ray handled end-to-end system bring-up. Haoyu and Ray designed the compliant pen holder. All three tested and demonstrated the final system.</p>
+        <aside class="infinity-story" aria-labelledby="infinity-title">
+          <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><path d="M32 32C14 19 20 8 32 8S50 19 32 32 14 56 32 56 50 45 32 32Z"/></svg>
+          <div>
+            <h3 id="infinity-title">From eight to infinity.</h3>
+            <p>Turn our team number on its side and it becomes an infinity sign. One small turn. Endless possibilities.</p>
+          </div>
+        </aside>
       </div>
     </section>
 
@@ -522,7 +550,20 @@
       </ul>
     </section>
   </main>
-  <footer class="site-footer"><div class="wrap"><div class="footer-identity"><a class="brand" href="#top"><img src="./ink-mark.svg?v=lifted-ink" alt="" width="27" height="27"> MotionScribe</a><p>University of Pennsylvania · ESE 5190 Smart Devices · Fall 2026</p></div><a class="back-top" href="#top">Back to top ↑</a></div></footer>
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-identity">
+        <a class="brand" href="#top"><img src="./ink-mark.svg?v=lifted-ink" alt="" width="27" height="27"> MotionScribe</a>
+        <p>Interactive Creative Robotics</p>
+        <div class="footer-credit">
+          <p>© 2026 MotionScribe project website · <a href="#team">Team 08 — Infinity</a></p>
+          <p>Fangdong Yuan · Haoyu Shi · Ray Lin</p>
+          <p>A student project for ESE 5190 Smart Devices · University of Pennsylvania · Fall 2026</p>
+        </div>
+      </div>
+      <a class="back-top" href="#top">Back to top ↑</a>
+    </div>
+  </footer>
   <dialog id="lightbox" aria-label="Enlarged project image">
     <form method="dialog"><button type="submit" aria-label="Close enlarged image">×</button></form>
     <img alt="">
