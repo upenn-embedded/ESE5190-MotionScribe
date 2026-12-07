@@ -20,7 +20,7 @@ Fangdong Yuan · Haoyu Shi · Ray Lin · October 25, 2026
 
 **GitHub Repository URL:** [https://github.com/upenn-embedded/ESE5190-MotionScribe](https://github.com/upenn-embedded/ESE5190-MotionScribe)
 
-**GitHub Pages Website URL:** [MotionScribe](https://upenn-embedded.github.io/ESE5190-MotionScribe/).
+**GitHub Pages Website URL:** [MotionScribe](https://turbo-winner-gk74k7k.pages.github.io/).
 
 > The proposal sections describe planned features and acceptance targets; sprint sections report progress and measured test results. Physical robot performance and untested requirements remain subject to verification.
 
@@ -424,7 +424,7 @@ The Raspberry Pi 4B handles touchscreen input and sends stroke coordinates or a 
 
 ### Final product video
 
-**Final demonstration video — Coming soon.** The recording will be linked here and on the [project website](https://upenn-embedded.github.io/ESE5190-MotionScribe/#final-video).
+**Final demonstration video — Coming soon.** The recording will be linked here and on the [project website](https://turbo-winner-gk74k7k.pages.github.io/#final-video).
 
 ### Project documentation
 
