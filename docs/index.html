@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="MotionScribe is Team 08’s standalone robotic drawing system for Penn ESE 5190. Explore the prototype, embedded design, and final validation.">
+  <meta name="theme-color" content="#fff">
+  <title>MotionScribe — From touch to ink</title>
+  <link rel="icon" href="./assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top"><img src="./assets/mark.svg" alt="" width="27" height="27"> MotionScribe</a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" hidden>Menu <span aria-hidden="true">+</span></button>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="#demo">Demo</a><a href="#design">Design</a><a href="#verification">Verification</a><a href="#team">Team</a><a href="#documents">Documents</a>
+      </nav>
+      <a class="source-nav" href="https://github.com/upenn-embedded/ESE5190-MotionScribe">GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="title">
+      <div class="wrap hero-layout">
+        <div class="hero-copy">
+          <p class="eyebrow">UPenn ESE 5190 <span>·</span> Fall 2026 <span>·</span> Team 08</p>
+          <h1 id="title">MotionScribe</h1>
+          <p class="hero-line">From touch to ink<span>.</span></p>
+          <p class="hero-description">Sketch on a touchscreen or choose a pattern. A four-axis tabletop robot draws it in ink.</p>
+          <div class="actions">
+            <a class="button primary" href="#demo">See the demo <span aria-hidden="true">↓</span></a>
+            <a class="button secondary" href="#design">Technical design <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+        <figure class="hero-photo">
+          <a class="zoom" href="./assets/prototype.jpg">
+            <img src="./assets/prototype.jpg" srcset="./assets/prototype-mobile.jpg 850w, ./assets/prototype.jpg 1448w" sizes="(max-width: 760px) 96vw, (max-width: 1050px) 56vw, 900px" width="1448" height="1086" alt="The final orange MotionScribe arm with a pen, exposed controller wiring, and the 7-inch preset selection screen" fetchpriority="high">
+          </a>
+          <figcaption>Final prototype <span aria-hidden="true">/</span> Adeept ADA031 V4.0</figcaption>
+        </figure>
+      </div>
+      <div class="wrap hero-specs" aria-label="Product specifications">
+        <div><strong>7″</strong><span>Touchscreen</span></div>
+        <div><strong>9</strong><span>Built-in presets</span></div>
+        <div><strong>4</strong><span>Active motion axes</span></div>
+        <div><strong>Standalone</strong><span>Pi + STM32</span></div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="experience" aria-labelledby="experience-title">
+      <div class="section-head">
+        <p class="eyebrow">Product experience</p>
+        <h2 id="experience-title">Draw it. Pick it.<br>Put it on paper.</h2>
+      </div>
+      <div class="experience-grid">
+        <figure class="photo-tile">
+          <a class="zoom" href="./assets/handwriting-demo.jpg"><img src="./assets/handwriting-demo.jpg" width="1276" height="958" alt="A hand tapping Start beside the orange arm and a handwritten message reproduced in ink" loading="lazy"></a>
+          <figcaption><span>Handwriting mode</span><span>Touch input and ink output</span></figcaption>
+        </figure>
+        <div class="mode-stack">
+          <article><h3>Sketch by hand</h3><p>Lift your finger to finish a stroke. Tap <strong>Start</strong> to send the sketch to the arm. Each stroke can start at a different place on the page.</p></article>
+          <article><h3>Choose a preset</h3><p>Preview one of nine stored patterns on the screen and tap <strong>Start</strong>. The controller loads the matching strokes from Flash.</p><a class="text-link zoom" href="./assets/preset-preview.png" data-alt="Preview sheet of nine MotionScribe preset patterns">Browse the nine patterns <span aria-hidden="true">↗</span></a></article>
+          <article><h3>Run it at the table</h3><p>The touchscreen and both controllers are part of the device. The Nucleo’s B1 button initializes Home and can cancel a running drawing with a lift and return.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section demo-section" id="demo" aria-labelledby="demo-title">
+      <div class="wrap">
+        <div class="section-head split-head">
+          <div><p class="eyebrow">Final demonstration · December 4, 2026</p><h2 id="demo-title">It drew on paper.</h2></div>
+          <p>The integrated prototype completed a pen-on-paper drawing during the ESE 5190 live demonstration.</p>
+        </div>
+        <div class="demo-grid">
+          <figure class="demo-paper">
+            <a class="zoom" href="./assets/paper-detail.jpg"><img src="./assets/paper-detail.jpg" width="554" height="458" alt="Close-up of the pen and the actual I-heart-EE handwriting trace on paper" loading="lazy"></a>
+            <figcaption><span>Physical output</span><span>Detail from the handwriting demonstration photo</span></figcaption>
+          </figure>
+          <div class="video-slot" id="final-video">
+            <svg class="video-mark" viewBox="0 0 40 32" aria-hidden="true">
+              <rect x="2" y="2" width="36" height="28" rx="5"/>
+              <path d="m16 10 10 6-10 6z"/>
+            </svg>
+            <h3>Final demonstration video — Coming soon.</h3>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section dark" id="design" aria-labelledby="design-title">
+      <div class="wrap">
+        <div class="section-head split-head">
+          <div><p class="eyebrow">Technical design</p><h2 id="design-title">Inside MotionScribe.</h2></div>
+          <p>The Raspberry Pi handles the interface. The STM32 turns both input modes into timed servo commands.</p>
+        </div>
+        <figure class="architecture">
+          <svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <symbol id="icon-screen" viewBox="0 0 32 32"><rect x="4" y="5" width="24" height="17" rx="2"/><path d="M12 27h8m-4-5v5m-6-11 4-4 3 3 5-5"/></symbol>
+            <symbol id="icon-pi" viewBox="0 0 32 32"><rect x="4" y="6" width="24" height="20" rx="3"/><rect x="10" y="11" width="10" height="10" rx="1"/><path d="M24 11v10M11 3v3m6-3v3m6-3v3M11 26v3m6-3v3m6-3v3"/></symbol>
+            <symbol id="icon-mcu" viewBox="0 0 32 32"><rect x="7" y="7" width="18" height="18" rx="2"/><path d="M11 7V3m5 4V3m5 4V3M11 29v-4m5 4v-4m5 4v-4M7 11H3m4 5H3m4 5H3m26-10h-4m4 5h-4m4 5h-4M11 17h3l2-4 2 6 2-3h2"/></symbol>
+            <symbol id="icon-arm" viewBox="0 0 32 32"><path d="M4 27h23M9 27v-6l6-9 7 2 4 6-3 2-4-5-3-1-4 6v5M14 13l-2-4 3-4 4 2-2 6m10 8 2 4"/></symbol>
+          </svg>
+          <ol class="signal-flow" aria-label="Hardware data path">
+            <li class="hardware-node"><svg aria-hidden="true"><use href="#icon-screen"/></svg><strong>7″ touchscreen</strong><span>Draw, select, preview</span></li>
+            <li class="signal"><span>Touch events</span><b aria-hidden="true"></b></li>
+            <li class="hardware-node"><svg aria-hidden="true"><use href="#icon-pi"/></svg><strong>Raspberry Pi 4B</strong><span>Capture strokes and package jobs</span></li>
+            <li class="signal exchange"><span>I²C · 0x42<br><span class="inline-separator"> · </span>Jobs + status</span><b aria-hidden="true"></b></li>
+            <li class="hardware-node mcu"><svg aria-hidden="true"><use href="#icon-mcu"/></svg><strong>NUCLEO-F411RE</strong><span>Validate, plan and replay</span></li>
+            <li class="signal"><span>TIM2 / TIM3<br><span class="inline-separator"> · </span>4 PWM channels</span><b aria-hidden="true"></b></li>
+            <li class="hardware-node"><svg aria-hidden="true"><use href="#icon-arm"/></svg><strong>Adeept V4.0 arm</strong><span>Compliant pen holder → paper</span></li>
+          </ol>
+          <figcaption><span><strong>Control</strong> · B1 requests Home or cancellation at the STM32.</span><span><strong>Power</strong> · External servo supply and common signal ground.</span></figcaption>
+        </figure>
+        <div class="pipeline">
+          <h3>From a stroke to a servo frame</h3>
+          <ol aria-label="Motion planning stages">
+            <li><strong>Capture</strong><span>Stroke records or a preset ID</span></li>
+            <li><strong>Fit the path</strong><span>Adaptive geometry and paper mapping</span></li>
+            <li><strong>Time the motion</strong><span>Lift, travel, lower and draw</span></li>
+            <li><strong>Solve the joints</strong><span>Wrist-roll search and IK</span></li>
+            <li><strong>Replay</strong><span>Quantized PWM frames at 20 ms nominal</span></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap engineering" aria-labelledby="engineering-title">
+      <div class="section-head"><p class="eyebrow">Engineering decisions</p><h2 id="engineering-title">The work behind the line.</h2></div>
+      <div class="engineering-grid">
+        <article><h3>Keep the strokes intact.</h3><p>The Pi tracks contact boundaries through Linux <code>evdev</code>. Jobs that fit the 384-point upload budget keep their samples. Longer jobs remove duplicates, interpolate each stroke and distribute arc-length samples across strokes. The STM32 checks CRC-16, sequence numbers and chunk offsets as it assembles handwriting or loads a stored preset.</p></article>
+        <article><h3>Preserve corners and plan speed.</h3><p>Ray’s planner subdivides centripetal Catmull–Rom segments against spacing and chord-error bounds. It retains knots and corner stops, with straight segments where smoothing would distort the path. The STM32 maps the geometry to paper and uses forward and backward velocity lookahead to set frame timing.</p></article>
+        <article><h3>Coordinate the wrist with the arm.</h3><p>The four-axis solver evaluates wrist-roll candidates and solves the remaining joints analytically. Joint travel, pen tilt and continuity guide the choice. Forward kinematics estimates pen-tip position after PWM quantization.</p></article>
+        <article><h3>Give the motion a fixed clock.</h3><p>Register-level C on the STM32 manages upload, planning and replay as distinct states. A bounded frame buffer feeds timer-driven PWM. On a B1 cancel, replay discards the remaining job and the planner builds a lift and return from the last commanded pose.</p></article>
+        <article><h3>Let the pen follow the paper.</h3><p>The V4.0 arm raises and lowers the pen. A passive spring-loaded holder absorbs small deviations in paper height. The team integrated the printed mount, external servo power, shared ground and the control harness on the tabletop prototype.</p><a class="text-link zoom" href="./assets/pen-mount-concept.png" data-alt="Proposal concept cross-section of the passive compliant pen holder">View the pen-holder concept <span aria-hidden="true">↗</span></a></article>
+        <article><h3>Test commands before energizing the arm.</h3><p>Simulation supported geometry exploration. In software-in-the-loop, the host ran the motion logic and captured commanded frames. STM32 RAM captures checked stroke processing and bench tests checked actuation. Physical integration exposed the calibration and pen-contact work that the model leaves open.</p><a class="text-link" href="#verification">See the test evidence <span aria-hidden="true">↓</span></a></article>
+      </div>
+    </section>
+
+    <section class="section verification" id="verification" aria-labelledby="verification-title">
+      <div class="wrap">
+        <div class="section-head split-head">
+          <div><p class="eyebrow">Verification &amp; results</p><h2 id="verification-title">What the tests showed.</h2></div>
+          <p>Each result identifies the setup used and the acceptance checks still open. The IDs match the original Proposal.</p>
+        </div>
+        <div class="evidence-grid">
+          <figure class="evidence-figure">
+            <a class="zoom" href="./assets/preik-overlay.png"><img src="./assets/preik-overlay.png" alt="Archived plot overlaying original handwriting and the planned pen-contact geometry captured before inverse kinematics" loading="lazy"></a>
+            <figcaption><strong>STM32 RAM capture</strong><span>Five-stroke handwriting overlay before inverse kinematics. This archived record contains 101 input points and 293 pre-IK nodes. <a href="./assets/preik-statistics.json">Capture data</a></span></figcaption>
+          </figure>
+          <figure class="evidence-figure">
+            <a class="zoom" href="./assets/pwm-s3-annotated.png"><img src="./assets/pwm-s3-annotated.png" width="1080" height="418" alt="Schematic annotated with a measured S3 PWM period of 19.73 milliseconds and an expected pulse width" loading="lazy"></a>
+            <figcaption><strong>Bench measurement · S3 / D5</strong><span>The annotated bench record gives a 19.73 ms period. The diagram marks the expected pulse width. Loaded timing and width tolerance for all four channels remain open.</span></figcaption>
+          </figure>
+        </div>
+        <div class="model-strip">
+          <div><p class="eyebrow">Host regression · MIT preset</p><strong>0.280 <small>mm</small></strong><span>Maximum modeled drawing error</span></div>
+          <p>The host generated 1,830 frames for MIT. The model compares the target path with the tip position inferred from PWM commands. Physical drawing error and repeatability await measurement.</p>
+          <a class="text-link" href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/c3c49c617e23c0c8191301ae53d695e0c7009003/FangDong/STM32F411RE_BareMetal/Note.md">Firmware test record <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="requirements">
+          <h3 id="srs-title">Software requirements <span>SRS</span></h3>
+          <table aria-labelledby="srs-title">
+            <thead><tr><th scope="col">ID</th><th scope="col">Requirement and final scope</th><th scope="col">Method, evidence and result</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">SRS-01</th><td>Run touchscreen and preset jobs through one standalone pipeline.</td><td><span class="result physical">Core workflow demonstrated</span><p>The Pi and STM32 processed one handwriting job and six presets at MVP. The arm drew on paper at Demo Day. A recording of both modes on the same build with the development PC disconnected is pending.</p><a href="./documents/MotionScribe_README_MVP_Final.pdf">MVP integration logs</a> · <a href="#demo">Physical demonstration</a></td></tr>
+              <tr><th scope="row">SRS-02</th><td>Preserve stroke boundaries and generate pen-up travel.</td><td><span class="result tested">Verified for tested paths</span><p>A two-stroke host test checked the lift sequence. An on-board pre-IK capture retained five handwriting strokes.</p><a href="./assets/preik-overlay.png">STM32 capture</a> · <a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/FangDong/STM32F411RE_BareMetal/tests/host/trajectory_test.c">Host trajectory test</a></td></tr>
+              <tr><th scope="row">SRS-03</th><td>Respond to controls and discard unexecuted motion on cancel. The Proposal targets 100 ms to handle Start, Pause and Cancel events.</td><td><span class="result revised">Revised controls · host tested</span><p>Touchscreen Start submits the job. B1 handles physical cancel. Host replay and protocol tests covered cancellation, return and the next job. The original latency and pause checks remain open.</p><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/tree/main/FangDong/STM32F411RE_BareMetal/tests/host">Replay and protocol tests</a></td></tr>
+              <tr><th scope="row">SRS-04</th><td>Reject invalid paths before motion and show the reason on the display.</td><td><span class="result tested">Tested cases passed on host</span><p>An out-of-bounds job returned <code>OUTSIDE</code>. A capacity-limited job returned <code>FULL</code> with zero output frames. Full invalid-path coverage and end-to-end UI reporting remain open.</p><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/FangDong/STM32F411RE_BareMetal/tests/host/trajectory_test.c">Host trajectory test</a></td></tr>
+              <tr><th scope="row">SRS-05</th><td>Complete repeated drawings without buffer overrun or task failure. The Proposal calls for five consecutive trials per mode.</td><td><span class="result tested">Host regression passed</span><p>All nine presets and multi-stroke handwriting planned successfully. Host protocol cases exercised buffer limits and job reuse. Consecutive physical trials remain open.</p><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/tree/main/FangDong/STM32F411RE_BareMetal/tests/host">Host regression sources</a></td></tr>
+              <tr><th scope="row">SRS-06</th><td>Set motion timing independently of PWM frame timing. The Proposal specifies three selectable speed profiles.</td><td><span class="result revised">Revised implementation</span><p>Code review shows configured velocity limits and lookahead set motion timing while timer PWM runs at a fixed nominal 20 ms period. Three selectable profiles were not verified.</p><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/FangDong/STM32F411RE_BareMetal/app/hover_plan.c">Cartesian planner</a> · <a href="./assets/pwm-s3-annotated.png">S3 bench record</a></td></tr>
+            </tbody>
+          </table>
+          <h3 id="hrs-title">Hardware requirements <span>HRS</span></h3>
+          <table aria-labelledby="hrs-title">
+            <thead><tr><th scope="col">ID</th><th scope="col">Requirement and final scope</th><th scope="col">Method, evidence and result</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">HRS-01</th><td>Generate timed PWM on four installed axes. The provisional Proposal target is 20.0 ± 0.2 ms with pulse-width error within ±10 μs.</td><td><span class="result physical">Actuation demonstrated</span><p>A bench SG92R moved under TIM3 pulse changes and the final timer-driven arm drew on paper. The annotated S3 bench record gives 19.73 ms, below the provisional 19.80–20.20 ms range. Full tolerance testing under load remains open.</p><a href="./assets/pwm-s3-annotated.png">Annotated S3 bench measurement</a> · <a href="#demo">Arm drawing</a></td></tr>
+              <tr><th scope="row">HRS-02</th><td>Accept physical inputs. The final interface uses the touchscreen and Nucleo B1. The Proposal targets repeated trials with two buttons and an ADC speed knob.</td><td><span class="result revised">Revised inputs · touchscreen exercised</span><p>Both modes were exercised on the physical 7-inch display. B1 Home and cancel are covered by the firmware and host tests. The original repeated-input and ADC trials remain open.</p><a href="./assets/handwriting-demo.jpg">Touchscreen evidence</a> · <a href="./documents/MotionScribe_README_MVP_Final.pdf">MVP hardware checks</a></td></tr>
+              <tr><th scope="row">HRS-03</th><td>Complete five consecutive drawings without a servo-power-induced MCU reset.</td><td><span class="result physical">Live drawing completed</span><p>The integrated controller and servo supply supported the demonstrated draw. Rail monitoring and a five-run reset log remain open.</p><a href="#demo">Final demonstration</a></td></tr>
+              <tr><th scope="row">HRS-04</th><td>Complete five pen-up transfers without unintended connecting marks.</td><td><span class="result tested">Host phase sequence passed</span><p>Host trajectory tests checked distinct draw, lift and transfer phases. The five-transfer physical ink inspection remains open.</p><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/FangDong/STM32F411RE_BareMetal/tests/host/trajectory_test.c">Host trajectory test</a></td></tr>
+              <tr><th scope="row">HRS-05</th><td>Draw all strokes of a fixed line-and-square pattern within the calibrated area in five consecutive runs.</td><td><span class="result physical">Core drawing demonstrated</span><p>The integrated arm produced ink on paper during the final demo. The fixed-pattern repeatability trial and physical path-error measurements remain open.</p><a href="./assets/paper-detail.jpg">Physical drawing detail</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <aside class="measurement-note"><h3>Limits of the physical evidence</h3><p>The team has a final drawing photo, touchscreen observations and a limited bench timing record. The full installed-channel PWM tolerances, input latency, rail stability, pen-up clearance and five-run physical repeatability still require controlled measurements.</p></aside>
+      </div>
+    </section>
+
+    <section class="section wrap" id="evolution" aria-labelledby="evolution-title">
+      <div class="section-head"><p class="eyebrow">Project evolution</p><h2 id="evolution-title">From concept to demo.</h2></div>
+      <ol class="timeline">
+        <li><h3>Proposal</h3><p>Define two drawing modes and a compliant pen mechanism. The initial concept called for an STM32-centric FreeRTOS design and a V5.0 arm.</p></li>
+        <li><h3>Development</h3><p>Move UI to a Pi and keep planning and motion on the STM32. Adapt geometry and pen lift for the delivered V4.0 arm.</p></li>
+        <li><h3>MVP</h3><p>Exercise touchscreen modes, verify I²C job delivery and capture pre-IK paths. Verify basic actuation on a single bench servo before full arm integration.</p></li>
+        <li><h3>Final demo</h3><p>Integrate four-axis motion, timer-driven replay and the passive holder. Complete a physical drawing at Demo Day.</p></li>
+      </ol>
+      <div class="reflection">
+        <div><p class="eyebrow">Conclusion &amp; reflection</p><h2>Calibration is part of motion design.</h2></div>
+        <div><p>The most important milestone was joining the touchscreen, communication link, planner and arm into one working device. The Pi–STM32 split let the team test job delivery, stroke geometry and actuation independently. Moving to the V4.0 arm forced a new model and new pen approach and lift motions.</p><p>For the next revision, we would calibrate pulse width against joint angle and establish the paper plane earlier. Five identical line-and-square drawings, scanned and compared with the target, would quantify error and repeatability. Joint or pen-tip feedback and tighter mechanical components would address play and servo tolerances.</p></div>
+      </div>
+    </section>
+
+    <section class="section team-section" id="team" aria-labelledby="team-title">
+      <div class="wrap">
+        <div class="section-head"><p class="eyebrow">Team 08</p><h2 id="team-title">Meet the team.</h2></div>
+        <div class="team-grid">
+          <figure class="team-photo"><a class="zoom" href="./assets/team.jpg"><img src="./assets/team.jpg" width="1550" height="1162" alt="The three members of Team 08 with the MotionScribe prototype following Demo Day" loading="lazy"></a><figcaption>MotionScribe team after the final demonstration.</figcaption></figure>
+          <div class="team-credits">
+            <article><h3>Fangdong Yuan</h3><p>V4.0 arm modeling, coordinated IK, Cartesian speed planning, servo mapping, timer PWM and replay. Led arm bring-up and developed simulation and SIL checks.</p></article>
+            <article><h3>Haoyu Shi</h3><p>Pi touchscreen UI, touch and stroke capture, point-budget preprocessing, previews and preset authoring. Contributed to communication integration and pen-holder design.</p></article>
+            <article><h3>Ray Lin</h3><p>STM32 packet handling, adaptive resampling, corner preservation and trajectory processing. Contributed to Pi–STM32 integration and produced pre-IK validation captures.</p></article>
+          </div>
+        </div>
+        <p class="joint">Fangdong and Ray handled end-to-end system bring-up. Haoyu and Ray designed the compliant pen holder. All three tested and demonstrated the final system.</p>
+      </div>
+    </section>
+
+    <section class="section wrap documents" id="documents" aria-labelledby="documents-title">
+      <div class="section-head"><p class="eyebrow">Project documentation</p><h2 id="documents-title">Reports and source.</h2></div>
+      <ul>
+        <li><a href="./documents/MotionScribe_Final_Demo.pdf">Final Report <span>PDF ↗</span></a></li>
+        <li><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/README.md">Repository README <span>GitHub ↗</span></a></li>
+        <li><a href="./documents/proposal.html">Project Proposal <span>HTML ↗</span></a></li>
+        <li><a href="./documents/Sprint1_Final.pdf">Sprint Review 1 <span>PDF ↗</span></a></li>
+        <li><a href="./documents/Sprint2_Final.pdf">Sprint Review 2 <span>PDF ↗</span></a></li>
+        <li><a href="./documents/MotionScribe_README_MVP_Final.pdf">MVP Report <span>PDF ↗</span></a></li>
+        <li><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/Public/MotionScribe_README_Final_Demo.md">Final Report source <span>Markdown ↗</span></a></li>
+        <li><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe">Project source code <span>GitHub ↗</span></a></li>
+      </ul>
+    </section>
+  </main>
+  <footer class="site-footer"><div class="wrap"><p><strong>MotionScribe</strong> <span>University of Pennsylvania · ESE 5190 Smart Devices · Fall 2026</span></p><a href="#top">Back to top ↑</a></div></footer>
+  <dialog id="lightbox" aria-label="Enlarged project image">
+    <form method="dialog"><button type="submit" aria-label="Close enlarged image">×</button></form>
+    <img alt="">
+  </dialog>
+</body>
+</html>
