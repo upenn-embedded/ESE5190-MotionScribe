@@ -1,0 +1,416 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Project Proposal — MotionScribe</title><link rel="icon" href="../assets/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="../styles.css"></head><body><main class="wrap document-page"><a href="../index.html#documents">← Project documentation</a><h1>Project Proposal</h1><p><strong>Original proposal.</strong> The specifications and hardware in this document describe the original plan. The final build and validation are documented in the <a href="../index.html#design">technical design</a> and <a href="../index.html#verification">verification</a> sections.</p><h3 id="abstract">1. Abstract</h3>
+<p>MotionScribe is an interactive tabletop system that turns touchscreen sketches and predefined patterns into drawings on paper. An STM32F411RE (NUCLEO-F411RE) running FreeRTOS will process user input, convert drawing paths into joint commands, and drive a modified Adeept ADA031-V5.0 robotic arm through hardware-timer PWM. Both drawing modes will share one firmware build and motion pipeline, with no PC required during operation. Our target is recognizable, repeatable drawings with clean separation between strokes, rather than precision-plotter accuracy.</p>
+<h3 id="motivation">2. Motivation</h3>
+<p>Drawing on a touchscreen is intuitive; reproducing that drawing with a robotic arm is not. Screen coordinates must be mapped to a calibrated physical workspace, converted into reachable joint positions, and executed with appropriate timing and pen contact. Touch input, display updates, motion planning, and servo control must also work together on a resource-constrained microcontroller.</p>
+<p>MotionScribe turns these challenges into an interactive demonstration of register-level C programming, FreeRTOS, peripheral drivers, robot kinematics, mechanical design, and hardware–software integration. Rather than relying on the arm manufacturer’s control application, our team will develop and understand the STM32-based drawing and control firmware.</p>
+<h4 id="feature-priorities">2.1 Feature priorities</h4>
+<p>We group features as <strong>Must</strong> (required for the final system), <strong>Should</strong> (improvements after the baseline works), and <strong>May</strong> (optional extensions). Only Must features are committed to the final demonstration; Sections 5 and 6 define their measurable requirements.</p>
+<div class="doc-table"><table>
+<thead>
+<tr>
+<th>Priority</th>
+<th>Feature</th>
+<th>Expected behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Must</td>
+<td>Draw What You Draw</td>
+<td>Sketch a simple shape on the touchscreen, preview it, and have the arm reproduce it on paper.</td>
+</tr>
+<tr>
+<td>Must</td>
+<td>Choose &amp; Draw</td>
+<td>Select a predefined pattern, such as a flower or smiley face, and have the arm draw it.</td>
+</tr>
+<tr>
+<td>Must</td>
+<td>Standalone operation</td>
+<td>Run both modes on the STM32 without a connected PC.</td>
+</tr>
+<tr>
+<td>Must</td>
+<td>Physical controls</td>
+<td>Use Start/Pause and Cancel buttons, plus an analog knob to select Slow/Normal/Fast drawing speeds. Park is a separate, validated motion state.</td>
+</tr>
+<tr>
+<td>Must</td>
+<td>Stroke separation</td>
+<td>Lift the pen during non-drawing moves so distinct strokes are not connected.</td>
+</tr>
+<tr>
+<td>Must</td>
+<td>Bounded motion</td>
+<td>Reject invalid paths and keep commanded joint motion within calibrated limits.</td>
+</tr>
+<tr>
+<td>Should</td>
+<td>Drawing-quality refinement</td>
+<td>Improve smoothness and repeatability through better calibration and path sampling.</td>
+</tr>
+<tr>
+<td>Should</td>
+<td>Adjustable patterns</td>
+<td>Change parameters such as flower size or petal count.</td>
+</tr>
+<tr>
+<td>May</td>
+<td>Pen-contact sensing</td>
+<td>Add an FSR to measure pen contact after the passive mount has been validated.</td>
+</tr>
+<tr>
+<td>May</td>
+<td>More drawing inputs</td>
+<td>Add text drawing or SVG import.</td>
+</tr>
+<tr>
+<td>May</td>
+<td>AI-assisted input</td>
+<td>Explore natural-language or AI-generated drawing paths as an additional input source.</td>
+</tr>
+<tr>
+<td>May</td>
+<td>ROS 2 integration</td>
+<td>Explore an interface to an external ROS 2 system without making the baseline device PC-dependent.</td>
+</tr>
+<tr>
+<td>May</td>
+<td>Further hardware and interaction upgrades</td>
+<td>Explore a custom PCB, external joint-position sensing, or sound/distance inputs.</td>
+</tr>
+</tbody>
+</table></div>
+<p>May features are potential future extensions, not dependencies of the standalone STM32 drawing system or requirements for the course demo.</p>
+<h4 id="core-engineering-challenges">2.2 Core engineering challenges</h4>
+<p>The main challenges are embedded control (timers, interrupts, ADC, SPI/I2C, and FreeRTOS scheduling), robot motion (coordinate mapping, inverse kinematics, and path timing), and physical integration (servo power, calibration, pen contact, and repeatability).</p>
+<h3 id="system-block-diagram">3. System Block Diagram</h3>
+<p><em>Figure 1. Proposed hardware architecture.</em> The STM32 is the sole controller of the servos during normal operation. A PC may be connected for programming or diagnostics but is not part of the runtime system. Exact pin assignments, touch/display interfaces, servo channels, and supply ratings are subject to component verification.</p>
+<p><img src="../assets/figure-1-system-block-diagram.png" alt="MotionScribe system block diagram showing bidirectional user I/O, three STM32F411RE FreeRTOS tasks and a motion queue, PWM-controlled robotic arm with a passive compliant pen mount, and separate MCU and servo power supplies" /></p>
+<p><strong>Connection notes:</strong> Both supplies, the MCU, and the servos share a common ground. The NUCLEO does not supply servo power. The PC connection is for development only. Touch/display interfaces, MCU pin assignments, servo channel mapping, and supply sources/ratings remain subject to verification.</p>
+<p>The design includes at least two inputs (touchscreen, buttons, and a potentiometer), two outputs (display and robotic arm), an analog input connected to the ADC, and an SPI/I2C peripheral through the selected display/touch hardware. It also covers at least three course topics: timers/PWM, interrupts, RTOS, and advanced motion planning.</p>
+<p><em>Shared software pipeline.</em> Both drawing modes use one path representation and motion-control flow.</p>
+<p><strong>Proposed motion flow.</strong> Touchscreen or preset input → stroke processing → paper calibration and path checks → timed joint targets → FreeRTOS motion task and servo PWM.</p>
+<p>We plan three FreeRTOS tasks: Input/UI, Drawing/Planner, and Motion. Only the Motion Task updates servo commands; hardware timers generate PWM independently of display refresh or path computation. We will evaluate an initial motion-target update interval of approximately 20 ms. The speed knob will adjust trajectory timing, not the PWM frame frequency. The arm’s supplied controller may help with initial assembly checks, but it will not drive the same servos simultaneously with the STM32.</p>
+<p>The firmware will enforce joint/workspace limits, bounded stroke and queue storage, and explicit Start/Pause/Cancel states. Cancel will invalidate unexecuted targets. Pause is not an emergency stop, and Park is a programmed posture rather than encoder-based homing. Without external position feedback, commanded joint targets must not be presented as measured joint or pen-tip positions.</p>
+<h3 id="design-sketches">4. Design Sketches</h3>
+<p><em>Figure 2. Conceptual tabletop setup (not to scale).</em> The robotic arm, paper fixture, touchscreen, physical controls, STM32 board, and separate power supplies are arranged for standalone drawing. The arm base and paper will be securely mounted. Exact positions and electrical ratings will be confirmed during prototyping.</p>
+<p><img src="../assets/figure-2-tabletop-setup.png" alt="MotionScribe tabletop setup showing the arm, paper fixture, touchscreen, STM32 board, physical controls, and separate power supplies" /></p>
+<p><em>Figure 3. Passive compliant pen mount (conceptual cross-section, not to scale).</em> A guided pen carriage and elastic element are intended to absorb small height variations and reduce excessive contact force. The guide may require 3D printing; its travel, preload, friction, and lateral play will be tested.</p>
+<p><img src="../assets/pen-mount-concept.png" alt="Passive compliant pen mount with fixed guide frame, elastic element, sliding pen carriage, and arm Z-motion for pen lift" /></p>
+<p>Our initial pen-up/down design combines the passive mount with arm Z-motion. A separate lift actuator is a fallback if early tests show inadequate clearance, contact consistency, or repeatability; it is not included in the current budget. We will test mount travel, friction, preload, return behavior, and lateral play, and confirm active joints and pen-tip orientation on the V5.0 hardware.</p>
+<h3 id="software-requirements-specification-srs">5. Software Requirements Specification (SRS)</h3>
+<p>These are proposed acceptance targets, not measured results. Any revisions will be based on documented prototype tests.</p>
+<div class="doc-table"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Software requirement</th>
+<th>Verification method</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SRS-01</td>
+<td>The system shall execute touchscreen-sketch drawing and stored-pattern drawing using one firmware build and one shared drawing pipeline, without a runtime PC connection.</td>
+<td>Disconnect the PC and complete both drawing workflows from onboard input to physical output.</td>
+</tr>
+<tr>
+<td>SRS-02</td>
+<td>The software shall preserve separate strokes and generate pen-up travel between them.</td>
+<td>Use single- and multi-stroke test paths; inspect generated targets and pen-state transitions.</td>
+</tr>
+<tr>
+<td>SRS-03</td>
+<td>During drawing, Start/Pause/Cancel events shall reach the command/state handler within 100 ms. Cancel shall invalidate unexecuted targets from the canceled job; 100 ms refers to event handling, not mechanical stopping time.</td>
+<td>Timestamp events and state changes under display/planning load; cancel at different queue stages and verify that old targets are not executed.</td>
+</tr>
+<tr>
+<td>SRS-04</td>
+<td>The software shall reject all cases in a defined invalid-path test set before drawing starts and display an error reason.</td>
+<td>Test out-of-workspace paths, unreachable points, and joint-limit violations; confirm rejection before actuator execution.</td>
+</tr>
+<tr>
+<td>SRS-05</td>
+<td>Both drawing modes shall complete five consecutive trials without detected motion-queue corruption, buffer overrun, or unhandled task failure.</td>
+<td>Record repeated trials and run boundary, queue-saturation, and memory/stack checks; drawing trials alone do not prove memory safety.</td>
+</tr>
+<tr>
+<td>SRS-06</td>
+<td>The Slow, Normal, and Fast settings shall produce three distinct motion-timing profiles without changing the servo PWM frame period.</td>
+<td>Compare commanded target intervals or trajectory duration for the same pattern at each setting; capture PWM timing.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="hardware-requirements-specification-hrs">6. Hardware Requirements Specification (HRS)</h3>
+<div class="doc-table"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Hardware requirement</th>
+<th>Verification method</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HRS-01</td>
+<td>Each active servo channel shall meet the installed servo’s validated control-signal timing specification. The provisional 50 Hz target is a 20.0 ms ± 0.2 ms PWM period with commanded pulse widths accurate to ±10 µs. The initial plan uses three channels; the final channel count depends on joint/lift tests.</td>
+<td>Capture all active channels with an oscilloscope or logic analyzer under simultaneous UI and planning activity. Confirm the servo timing specification before freezing the target.</td>
+</tr>
+<tr>
+<td>HRS-02</td>
+<td>The system shall accept touchscreen input, two physical buttons, and an ADC-connected speed potentiometer. Each function shall pass 10 repeated trials; the knob shall distinguish Slow/Normal/Fast in 10 selection cycles.</td>
+<td>Log touch/button events and ADC values; test every input function and speed setting.</td>
+</tr>
+<tr>
+<td>HRS-03</td>
+<td>The system shall complete five consecutive drawings without an MCU reset caused by servo-power disturbances.</td>
+<td>Monitor logic/servo rails during multi-joint movements and record reset status.</td>
+</tr>
+<tr>
+<td>HRS-04</td>
+<td>The mechanism shall complete five consecutive pen-up transfers without an unintended connecting line on the calibrated paper setup.</td>
+<td>Inspect paper output and record workspace, lift clearance, and settling time.</td>
+</tr>
+<tr>
+<td>HRS-05</td>
+<td>The arm/pen assembly shall complete a fixed line-and-square test pattern five consecutive times, with all intended strokes visibly present and contained within the calibrated drawing area.</td>
+<td>Use a fixed drawing checklist and archived photos; separately measure geometric deviations and repeatability.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Drawing quality and workspace: We will compare lines, squares, circles, and hearts for recognizable shape, repeatability, and geometric deviation. 50 × 50 mm is the initial calibration area; 75 × 75 mm and 100 × 100 mm are candidate test regions where reachable. We will not claim millimeter-level drawing accuracy before measurement. Electrical PWM timing accuracy does not establish pen-tip positioning accuracy.</p>
+<h3 id="bill-of-materials-bom">7. Bill of Materials (BOM)</h3>
+<p><strong>Required course BOM Google Sheet:</strong> <a href="https://docs.google.com/spreadsheets/d/1VCsiXJAPiMa-_WpnE3LkOA2LIJMcT4hNMTmCHhwTUSQ/edit?gid=2084183882#gid=2084183882">MotionScribe_ESE5190_BOM</a></p>
+<p>The course budget is approximately $150 per team. The following costs match <code>MotionScribe_ESE5190_BOM</code>. These figures are planning estimates, not confirmed quotations; zero-cost items rely on course/lab loans, equipment, or materials stock.</p>
+<div class="doc-table"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th style="text-align: right;">Qty.</th>
+<th>Purpose</th>
+<th style="text-align: right;">Estimated cost</th>
+<th>Status / dependency</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>STM32 NUCLEO-F411RE</td>
+<td style="text-align: right;">1</td>
+<td>Main microcontroller</td>
+<td style="text-align: right;">$0</td>
+<td>School loan planned; the budget manager has been contacted.</td>
+</tr>
+<tr>
+<td>Adeept ADA031-V5.0 arm kit</td>
+<td style="text-align: right;">1</td>
+<td>Arm and servos</td>
+<td style="text-align: right;">$70</td>
+<td>Confirm vendor approval, kit contents, and installed servo specifications.</td>
+</tr>
+<tr>
+<td>Touch LCD</td>
+<td style="text-align: right;">1</td>
+<td>Sketch input, preview, menus, and status</td>
+<td style="text-align: right;">$0</td>
+<td>Course/lab loan preferred; SPI planned. Confirm controller, interface, 3.3 V compatibility, availability, and pins.</td>
+</tr>
+<tr>
+<td>Potentiometer</td>
+<td style="text-align: right;">1</td>
+<td>Analog speed input via ADC</td>
+<td style="text-align: right;">$0</td>
+<td>Lab stock planned; select resistance and wiring.</td>
+</tr>
+<tr>
+<td>Physical buttons</td>
+<td style="text-align: right;">2</td>
+<td>Start/Pause and Cancel via GPIO</td>
+<td style="text-align: right;">$0</td>
+<td>One pair/set from lab stock planned; debounce in firmware.</td>
+</tr>
+<tr>
+<td>Regulated servo supply</td>
+<td style="text-align: right;">1</td>
+<td>Separate actuator power</td>
+<td style="text-align: right;">$0</td>
+<td>Lab equipment; confirm voltage and peak current margin.</td>
+</tr>
+<tr>
+<td>Wiring and connectors</td>
+<td style="text-align: right;">1 set</td>
+<td>Signal/power distribution and common ground</td>
+<td style="text-align: right;">$0</td>
+<td>Lab stock planned, including headers and power-distribution materials.</td>
+</tr>
+<tr>
+<td>Base and paper fixture</td>
+<td style="text-align: right;">1 set</td>
+<td>Secure drawing setup</td>
+<td style="text-align: right;">$0</td>
+<td>Lab/fabrication materials; finalize geometry and mounting hardware.</td>
+</tr>
+<tr>
+<td>Compliant pen-mount materials</td>
+<td style="text-align: right;">1 set</td>
+<td>Guided carriage and elastic element</td>
+<td style="text-align: right;">$8</td>
+<td>3D-printed guide/sliding carriage plus spring or elastic element.</td>
+</tr>
+<tr>
+<td>Fasteners</td>
+<td style="text-align: right;">1 set</td>
+<td>Mechanical assembly</td>
+<td style="text-align: right;">$5</td>
+<td>Screws, nuts, washers, and spacers; sizes/quantities depend on final layout.</td>
+</tr>
+<tr>
+<td>Lightweight pen</td>
+<td style="text-align: right;">1</td>
+<td>Drawing tool</td>
+<td style="text-align: right;">$2</td>
+<td>Check fit and contact force.</td>
+</tr>
+<tr>
+<td>Components subtotal</td>
+<td style="text-align: right;"></td>
+<td></td>
+<td style="text-align: right;">$85</td>
+<td>Based on the listed course/lab sourcing assumptions.</td>
+</tr>
+<tr>
+<td>Shipping and tax reserve</td>
+<td style="text-align: right;"></td>
+<td></td>
+<td style="text-align: right;">$20</td>
+<td>Planning allowance; replace with actual checkout amounts.</td>
+</tr>
+<tr>
+<td><strong>Planned total</strong></td>
+<td style="text-align: right;"></td>
+<td></td>
+<td style="text-align: right;"><strong>$105</strong></td>
+<td><strong>$45 below the $150 planning target.</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Parts will be sourced through approved purchasing channels after checking lab inventory. The arm kit is listed as Adeept ADA031-V5.0 and includes the arm and servos; the BOM provides the <a href="https://www.adeept.com/robotic-arm_p0453.html">Adeept product link</a>. MCU pin assignments are not yet specified. If any zero-cost item requires purchase or a separate lift actuator is required, the BOM and budget will be revised.</p>
+<p>The supplied BOM does not separately list a standalone MCU/logic power supply. Its source and rating still need confirmation for PC-free operation; any additional purchase must be added to the budget.</p>
+<p>The STM32 and servos will use separate power rails with a common ground; the NUCLEO will not power the servos. We will verify supply ratings, 3.3 V control-signal compatibility, startup transients, and an accessible servo-power disconnect. Software Pause is not an emergency stop; removing servo power may release holding torque.</p>
+<h3 id="final-demo">8. Final Demo</h3>
+<p>The demo will take place on a secured tabletop with fixed paper, a touchscreen, physical controls, and standalone power. It does not require special facilities or a runtime PC.</p>
+<ol>
+<li><strong>Start safely.</strong> Check a known safe arm posture, enable servos using a validated startup procedure, and display READY. No external position feedback or automatic homing is assumed.</li>
+<li><strong>Demo A — Draw What You Draw.</strong> Draw a heart, smiley face, or simple multi-stroke sketch on the screen; preview it; then have the arm reproduce it on paper. Real-time imitation is not required.</li>
+<li><strong>Show physical interaction.</strong> Use Start/Pause/Cancel and the Slow/Normal/Fast knob. Demonstrate controlled handling of canceled motion.</li>
+<li><strong>Demo B — Choose &amp; Draw.</strong> Select Flower or Happy Face and draw it using the same firmware and motion engine. The initial library is planned to contain approximately 3–5 simple patterns; a fixed Flower is the baseline, and Rainy Day is a possible addition.</li>
+<li><strong>Confirm standalone operation.</strong> Repeat both drawing modes with the PC disconnected and show representative drawing/test evidence.</li>
+</ol>
+<p>Project deliverables will include firmware source code, wiring/pin documentation, the BOM, calibration notes, pen-mount design files, operating instructions, measurement records, photos, and demonstration media. Recorded commanded joint angles will not be described as measured arm positions.</p>
+<h3 id="sprint-planning">9. Sprint Planning</h3>
+<p>Our critical path is power/PWM → joint calibration → reliable pen contact → stored-pattern drawing → touchscreen integration → repeated validation. Physical drawing feasibility takes priority over advanced UI features or optional pattern processing.</p>
+<div class="doc-table"><table>
+<thead>
+<tr>
+<th>Milestone</th>
+<th>Planned work</th>
+<th>Completion criterion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Oct 26–Nov 1: Feasibility &amp; interfaces</td>
+<td>Confirm arm, touch LCD, power, lab inventory, and documentation. Define key pins, interfaces, and memory limits; begin peripheral bring-up and FreeRTOS structure.</td>
+<td>Main hardware dependencies identified and initial drivers running.</td>
+</tr>
+<tr>
+<td>Nov 2–8: Power &amp; mechanism</td>
+<td>Test independent power and PWM; measure joint geometry and safe limits; evaluate passive pen contact and basic IK. Meet with the Account Manager by Nov 6.</td>
+<td>Repeatable safe joint commands and documented pen-contact results.</td>
+</tr>
+<tr>
+<td>Nov 9–15: First physical drawing</td>
+<td>Calibrate paper coordinates, generate line/square paths, implement pen-up/down, and validate rejected paths.</td>
+<td>Draw a basic pattern using the STM32-controlled arm.</td>
+</tr>
+<tr>
+<td>Nov 16–20: MVP integration</td>
+<td>Integrate touch/display, both drawing modes, and preliminary SRS/HRS tests. No Detkin parts orders after Nov 16.</td>
+<td>MVP Demo: November 20, 2026, during lab hours.</td>
+</tr>
+<tr>
+<td>After MVP: Reliability &amp; polish</td>
+<td>Improve drawing fidelity, interaction, queue behavior, and repeated-trial performance; prioritize measured issues.</td>
+<td>All Must features work together on one firmware build.</td>
+</tr>
+<tr>
+<td>Before final demo: Validation &amp; delivery</td>
+<td>Freeze the system, run acceptance tests, document limitations, rehearse, and finalize report/video.</td>
+<td>Final demonstration and supporting engineering evidence are ready.</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="team-responsibilities">9.1 Team responsibilities</h4>
+<div class="doc-table"><table>
+<thead>
+<tr>
+<th>Workstream</th>
+<th>Primary ownership</th>
+<th>Main deliverable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A — Embedded Platform &amp; UI</td>
+<td>Register-level touch/display, button, ADC, and communication drivers; UI/preview; FreeRTOS coordination, queues, and command state machine.</td>
+<td>Reliable user input, display feedback, and task/control interfaces.</td>
+</tr>
+<tr>
+<td>B — Robotics &amp; Drawing Engine</td>
+<td>Stroke processing, paper-coordinate mapping, joint geometry and calibration, FK/IK, path validation, trajectory timing, and pattern library.</td>
+<td>Validated, timed joint targets for both drawing modes.</td>
+</tr>
+<tr>
+<td>C — Hardware &amp; Motion Execution</td>
+<td>Sourcing; power and wiring; fixtures and compliant pen mount; servo bring-up; register-level timer/PWM driver and Motion Task; electrical and mechanical testing.</td>
+<td>Reliable servo actuation, physical drawing setup, and measured hardware performance.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Interfaces are separated at user commands, validated joint targets, and actuator execution. End-to-end integration and SRS/HRS validation span all three workstreams.</p>
+<h4 id="major-risks-and-response-plans">9.2 Major risks and response plans</h4>
+<div class="doc-table"><table>
+<thead>
+<tr>
+<th>Risk</th>
+<th>Early test / mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drawing reachability, pen angle, and contact</td>
+<td>Measure the V5.0 linkage and servo limits; start with a 50 × 50 mm area; test passive compliance and pen-up clearance before complex patterns.</td>
+</tr>
+<tr>
+<td>Touch hardware, memory, and drivers</td>
+<td>Confirm SPI/I2C controller chips and pin compatibility early; use partial display updates if a full framebuffer exceeds available SRAM.</td>
+</tr>
+<tr>
+<td>Power integrity and schedule</td>
+<td>Check supply transients and signal levels; complete simple stored-pattern motion first; defer Should/May features if needed.</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="development-and-validation-approach">9.3 Development and validation approach</h4>
+<p>We will write register-level C peripheral drivers and develop the final application logic ourselves; FreeRTOS provides task scheduling. Adeept examples, geometry references, and manufacturer documentation may inform the design but will not replace our original firmware. Any proposed external library will follow the course's documentation/approval requirements. AI tools will not be used to write the final-project firmware, in accordance with the course manual.</p>
+<p>During implementation, we will record test evidence for key requirements and investigate failures in PWM timing, task/queue operation, memory bounds, joint calibration, stroke separation, power integrity, and drawing repeatability. Touch sampling limits and drawing quality will be measured rather than assumed; path resampling cannot recover touch points that were never captured.</p>
+<h3 id="proposal-references">Proposal References</h3>
+<ul>
+<li><a href="https://docs.google.com/document/d/17jUNs98_-TAvaIJuj3ORlqEL54Mr2z-0nuQrpoW8yvw/edit">ESE 5190 Fall 2026 Final Project Manual</a></li>
+<li><a href="https://www.adeept.com/robotic-arm_p0453.html">Adeept ADA031-V5.0 product page</a></li>
+<li><a href="https://www.adeept.com/learn/detail-103.html">Adeept V5.0 resources</a></li>
+<li><a href="https://www.st.com/en/evaluation-tools/nucleo-f411re.html">ST NUCLEO-F411RE board information</a></li>
+<li><a href="https://www.st.com/en/microcontrollers-microprocessors/stm32f411re.html">ST STM32F411RE microcontroller information</a></li>
+</ul>
+</main></body></html>
+
