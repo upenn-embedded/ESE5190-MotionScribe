@@ -45,12 +45,11 @@ FangDong/
 
 ## Build from a clone
 
-Use a normal Git clone with the Ray branch available. The build extracts Ray Core at commit `7760674fc3a4ceb524f68e0ce46f33820c9fb640` from Git. Install CMake 3.25+, Ninja, ARM GNU Toolchain, and the ST STM32F4 Device Family Pack with the STM32Cube pack manager. The release was built with ST STM32F4 DFP 1.2.0. Add Ninja and `arm-none-eabi-gcc` to PATH, or set `CUBE_BUNDLE_PATH` for the ST compiler bundle. Set `CMSIS_PACK_ROOT` for a nondefault pack location. CMake downloads hash-checked CMSIS Core 5.9.0 and ST CMSIS Device F4 2.6.11.
+Use a normal Git clone of the integrated main history. CMake extracts Ray Core and the six revised text presets from the pinned commit `d9d30e6c3b3fac70a84262879bf2aee89cf09831`. Git contains the required preset data, including the MIT spacing and proportion update. Install CMake 3.25+, Ninja, ARM GNU Toolchain, and the ST STM32F4 Device Family Pack with the STM32Cube pack manager. The release was built with ST STM32F4 DFP 1.2.0. Add Ninja and `arm-none-eabi-gcc` to PATH, or set `CUBE_BUNDLE_PATH` for the ST compiler bundle. Set `CMSIS_PACK_ROOT` for a nondefault pack location. CMake downloads hash-checked CMSIS Core 5.9.0 and ST CMSIS Device F4 2.6.11.
 
 ~~~powershell
 git clone https://github.com/upenn-embedded/ESE5190-MotionScribe.git
 Set-Location ESE5190-MotionScribe
-git fetch origin ray
 Set-Location FangDong/STM32F411RE_BareMetal
 cmake --preset motionscribe-v4-mechanical-roll
 cmake --build --preset motionscribe-v4-mechanical-roll

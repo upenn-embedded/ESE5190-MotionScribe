@@ -149,7 +149,7 @@ static MotionStatus check_job(bool use_mit)
 | `V4_MECHANICAL_HOME_RAD`、`V4_MEASURED_HOME_US`、`V4_HOME_FIT_TOLERANCE_US` | 0 / 17.12 / 60.55 / 0°；名义 PWM 1472/1486/1164/1450 µs，实体参数仍待核对；拟合容差 2 µs | 配置头。Home 角进入 FK，实测脉宽用于核对映射。 | 直角姿态、首次 B1、正常及中止回程。 |
 | `V4_MEASURED_REF_ANGLE_RAD`、`V4_MEASURED_REF_US`、`V4_MEASURED_SLOPE_US_PER_RAD` | 参考角 rad、脉宽 µs、斜率 µs/rad，四轴待测。联调 S4 机械零位为 1450 µs。兼容 Roll 的实测斜率和装机 PWM 窗仍待确认。 | 配置头。编码为 `reference_us + slope × (q − reference_angle)`。 | 测各轴方向与多个角度点，核对 Home 脉宽。 |
 | `V4_MEASURED_SAFE_*`、`V4_MEASURED_WORK_*`、`V4_MEASURED_TRANSIT_*` | 三组 low/high，单位 µs，均待测 | 配置头。安全窗覆盖书写和转场，转场窗覆盖书写窗与 Home。 | 单轴悬空行程、多轴净空、完整回程余量。 |
-| `V4_WRITING_MM_PER_PIXEL`、`V4_WRITING_CENTER_X_MM` | 0.124959 mm/输入像素、156 mm | 配置头。统一三倍尺寸及前后居中。 | MIT 约 45 × 12.2 mm，手写比例、方向和全部预设。 |
+| `V4_WRITING_MM_PER_PIXEL`、`V4_WRITING_CENTER_X_MM` | 0.124959 mm/输入像素、156 mm | 配置头。统一三倍尺寸及前后居中。 | MIT 原始目标字框约 44.92 × 12.00 mm，手写比例、方向和全部预设。 |
 | `V4_PAPER_Z_MM`、`V4_PEN_PRELOAD_MM`、`V4_PEN_LIFT_MM`、`V4_TRANSIT_CLEARANCE_MM` | 75 / 0 / 5 / 10 mm | 配置头。`draw_z = paper_z - preload`，`hover_z = paper_z + lift`，`transit_z = paper_z + clearance`。 | 测桌面基准、抬落笔、转场及接触力。负落笔 Z 表示虚拟未压缩笔尖位置。 |
 | `V4_SPRING_STROKE_MM`、`V4_*_RADIUS_MM`、`V4_RIGID_EXTENSION_MM` | 有效弹簧行程及刚体外廓（mm），当前为待测占位 NaN | 配置头。限制轴向压缩，给连杆和笔夹做净空检查。 | 确认有效弹簧行程和笔夹净空，检查抬笔及 B1 回程。 |
 | S1/S4 运动分配 | Yaw 变化代价 9.0，Roll 变化代价 8.0 | [`v4_path_solve()`](app/v4_coordination.c) 的 cost；其余项约束 Pitch 变化、Roll 偏离零位和笔倾角。 | 比较 S1 行程、反向、笔尖误差和压力。 |
@@ -171,7 +171,7 @@ static MotionStatus check_job(bool use_mit)
 
 ### 固件构建
 
-需要 Git、CMake 3.25+、STM32Cube 的 Ninja、ARM GCC、STM32F4 Device Family Pack 和 CMSIS 依赖。[Ray 配置](cmake/ray-core.cmake) 从本地 Git 对象提取提交 `7760674fc3a4ceb524f68e0ce46f33820c9fb640` 的协议、规划器和预设。缺少对象时先运行 `git fetch origin ray`。工具链和 pack 目录可通过 `CUBE_BUNDLE_PATH` 和 `CMSIS_PACK_ROOT` 指定。
+需要 Git、CMake 3.25+、STM32Cube 的 Ninja、ARM GCC、STM32F4 Device Family Pack 和 CMSIS 依赖。[Ray 配置](cmake/ray-core.cmake) 从本地 Git 对象提取提交 `d9d30e6c3b3fac70a84262879bf2aee89cf09831` 的协议、规划器和预设。该提交位于集成后的 main 历史中，普通 Git clone 即包含所需的预设数据。MIT、UPENN、YALE、ESE 5190、ESE 5360 和 MEAM 6200 的已验证排版已纳入 Ray 数据；预设 ID、笔画数及手写处理沿用原接口。工具链和 pack 目录可通过 `CUBE_BUNDLE_PATH` 和 `CMSIS_PACK_ROOT` 指定。
 
 从仓库根目录运行。若 CMake 已在 PATH 上，可把 `& $cmake` 换成 `cmake`；安装了其他版本时，使用本机的实际路径。将 Ninja 加入 PATH；若 ARM GCC 不在 PATH，则从 STM32Cube 工具包目录发现。
 
@@ -227,7 +227,7 @@ $out = 'build/host-phase2-3'
 
 ## F. 当前验证结果与联调配置
 
-正式规则下九种预设、多笔画手写及 9 个零预压接触点通过。Host 验证了 19,658 个中止回程起点。MIT 为 ID 10，共 1,830 帧，最大书写 TCP 数值误差 0.280 mm，落笔阶段最大倾角 5.82°。测试结果是模型和 PWM 命令的数值结果。独立运动学测试受 Windows 应用控制拦截，轨迹测试内的 81 点运动学检查通过。
+排版优化版的正式规则回归为 9/9 预设、9/9 零预压接触点、Host 7/7，并验证了 19,725 个中止回程起点。MIT 为 ID 10，共 1,767 帧，最大书写 TCP 数值误差 0.287 mm。这些结果来自模型和 PWM 命令，实体书写清晰度仍待确认。
 
 手写和预设共用三倍缩放及 75 mm 纸面。演示观察方向下，屏幕向右对应机械 +Y，上下映射沿用原设置。DRAW 段按弧长做前后向 Lookahead，在停点之间按 20 ms 采样并重新求四轴 IK。轨迹规划成功后直接发布。逐起点回程检查在 Host 执行，MCU 只在 B1 中止时规划一次回程。
 

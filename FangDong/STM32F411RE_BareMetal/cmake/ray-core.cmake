@@ -1,10 +1,10 @@
 find_package(Git REQUIRED)
-set(RAY_COMMIT 7760674fc3a4ceb524f68e0ce46f33820c9fb640)
+set(RAY_COMMIT d9d30e6c3b3fac70a84262879bf2aee89cf09831)
 set(RAY_SUBDIR "Ray/Adaptive_Resampling/Core")
 set(RAY_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/ray-${RAY_COMMIT}")
 set(RAY_CORE "${RAY_BUILD_DIR}/${RAY_SUBDIR}")
 
-# Use Ray's original sources and ABI at the exact version exercised at MVP.
+# Extract the reviewed Ray implementation and typography data from the main history.
 if(NOT EXISTS "${RAY_BUILD_DIR}/.extracted")
     execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --show-toplevel
                     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -17,7 +17,7 @@ if(NOT EXISTS "${RAY_BUILD_DIR}/.extracted")
                     WORKING_DIRECTORY "${repo_root}"
                     RESULT_VARIABLE result)
     if(NOT result EQUAL 0)
-        message(FATAL_ERROR "Ray commit ${RAY_COMMIT} is required. Fetch the repository's ray branch.")
+        message(FATAL_ERROR "Ray commit ${RAY_COMMIT} is required. Use a Git clone containing this main history.")
     endif()
     file(ARCHIVE_EXTRACT INPUT "${archive}" DESTINATION "${RAY_BUILD_DIR}")
     file(REMOVE "${archive}")
