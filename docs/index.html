@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="MotionScribe is Team 08’s standalone robotic drawing system for Penn ESE 5190. Explore the prototype, embedded design, and final validation.">
-  <meta name="theme-color" content="#fff">
-  <title>MotionScribe — From touch to ink</title>
-  <link rel="icon" href="./assets/mark.svg" type="image/svg+xml">
+  <meta name="description" content="MotionScribe turns touchscreen sketches into real ink on paper. Explore an interactive creative robotics experience built at the University of Pennsylvania.">
+  <meta name="theme-color" content="#f8f5ed">
+  <title>MotionScribe | Interactive creative robotics</title>
+  <link rel="icon" href="./ink-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
   <script src="./site.js" defer></script>
 </head>
@@ -14,65 +14,64 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="#top"><img src="./assets/mark.svg" alt="" width="27" height="27"> MotionScribe</a>
+      <a class="brand" href="#top"><img src="./ink-mark.svg" alt="" width="27" height="27"> MotionScribe</a>
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" hidden>Menu <span aria-hidden="true">+</span></button>
       <nav id="site-nav" aria-label="Main navigation">
-        <a href="#demo">Demo</a><a href="#design">Design</a><a href="#verification">Verification</a><a href="#team">Team</a><a href="#documents">Documents</a>
+        <a href="#experience">Experience</a><a href="#design">Engineering</a><a href="#verification">Validation</a><a href="#team">Team</a><a href="#documents">Documents</a>
       </nav>
       <a class="source-nav" href="https://github.com/upenn-embedded/ESE5190-MotionScribe">GitHub <span aria-hidden="true">↗</span></a>
     </div>
   </header>
   <main id="main">
-    <section class="hero" id="top" aria-labelledby="title">
-      <div class="wrap hero-layout">
-        <div class="hero-copy">
-          <p class="eyebrow">UPenn ESE 5190 <span>·</span> Fall 2026 <span>·</span> Team 08</p>
-          <h1 id="title">MotionScribe</h1>
-          <p class="hero-line">From touch to ink<span>.</span></p>
-          <p class="hero-description">Sketch on a touchscreen or choose a pattern. A four-axis tabletop robot draws it in ink.</p>
+    <section class="hero creative-hero" id="top" aria-labelledby="title">
+      <div class="wrap creative-layout">
+        <div class="creative-copy">
+          <p class="eyebrow">Where robotics meets creativity</p>
+          <h1 id="title">Imagine it.<br>Draw it.<br><em>Bring it to life.</em></h1>
+          <p class="creative-description">Meet <strong>MotionScribe</strong>, an interactive drawing robot that turns your touchscreen sketches into real ink on paper.</p>
           <div class="actions">
-            <a class="button primary" href="#demo">See the demo <span aria-hidden="true">↓</span></a>
-            <a class="button secondary" href="#design">Technical design <span aria-hidden="true">→</span></a>
+            <a class="button primary" href="#experience">Explore the experience <span aria-hidden="true">↓</span></a>
+            <a class="button secondary" href="#demo">See the paper artwork <span aria-hidden="true">↗</span></a>
           </div>
         </div>
-        <figure class="hero-photo">
-          <a class="zoom" href="./assets/prototype.jpg">
-            <img src="./assets/prototype.jpg" srcset="./assets/prototype-mobile.jpg 850w, ./assets/prototype.jpg 1448w" sizes="(max-width: 760px) 96vw, (max-width: 1050px) 56vw, 900px" width="1448" height="1086" alt="The final orange MotionScribe arm with a pen, exposed controller wiring, and the 7-inch preset selection screen" fetchpriority="high">
-          </a>
-          <figcaption>Final prototype <span aria-hidden="true">/</span> Adeept ADA031 V4.0</figcaption>
-        </figure>
+        <div class="creative-visual">
+          <figure class="product-stage">
+            <a class="zoom" href="./assets/prototype.jpg">
+              <img src="./assets/prototype.jpg" srcset="./assets/prototype-mobile.jpg 850w, ./assets/prototype.jpg 1448w" sizes="(max-width: 760px) 94vw, (max-width: 1050px) 56vw, 870px" width="1448" height="1086" alt="The real MotionScribe prototype with its touchscreen, bright orange robotic arm and pen" fetchpriority="high">
+            </a>
+            <figcaption>The MotionScribe prototype</figcaption>
+          </figure>
+          <figure class="ink-print">
+            <a class="zoom" href="./assets/paper-detail.jpg"><img src="./assets/paper-detail.jpg" width="554" height="458" alt="An actual drawing on paper made by MotionScribe, reading I heart E E"></a>
+            <figcaption>Drawn by MotionScribe</figcaption>
+          </figure>
+        </div>
       </div>
-      <div class="wrap hero-specs" aria-label="Product specifications">
-        <div><strong>7″</strong><span>Touchscreen</span></div>
-        <div><strong>9</strong><span>Built-in presets</span></div>
-        <div><strong>4</strong><span>Active motion axes</span></div>
-        <div><strong>Standalone</strong><span>Pi + STM32</span></div>
-      </div>
+      <div class="wrap project-signature"><span>University of Pennsylvania</span><span>ESE 5190 · Fall 2026 · Team 08</span></div>
     </section>
 
-    <section class="section wrap" id="experience" aria-labelledby="experience-title">
-      <div class="section-head">
-        <p class="eyebrow">Product experience</p>
-        <h2 id="experience-title">Draw it. Pick it.<br>Put it on paper.</h2>
+    <section class="section wrap creative-modes" id="experience" aria-labelledby="experience-title">
+      <div class="section-head split-head">
+        <div><p class="eyebrow">The experience</p><h2 id="experience-title">Create your own way.</h2></div>
+        <p>Start with your own sketch or pick a pattern. Then watch the robot draw it on real paper.</p>
       </div>
-      <div class="experience-grid">
-        <figure class="photo-tile">
-          <a class="zoom" href="./assets/handwriting-demo.jpg"><img src="./assets/handwriting-demo.jpg" width="1276" height="958" alt="A hand tapping Start beside the orange arm and a handwritten message reproduced in ink" loading="lazy"></a>
-          <figcaption><span>Handwriting mode</span><span>Touch input and ink output</span></figcaption>
+      <div class="mode-spread">
+        <figure class="mode-hand">
+          <a class="zoom" href="./assets/handwriting-demo.jpg"><img src="./assets/handwriting-demo.jpg" width="1276" height="958" alt="A hand tapping Start on the real touchscreen next to the arm and its handwritten drawing" loading="lazy"></a>
+          <figcaption><h3>Draw something of your own.</h3><p>Sketch on the touchscreen. Lift your finger to finish a stroke, then tap <strong>Start</strong> to send it to the arm.</p></figcaption>
         </figure>
-        <div class="mode-stack">
-          <article><h3>Sketch by hand</h3><p>Lift your finger to finish a stroke. Tap <strong>Start</strong> to send the sketch to the arm. Each stroke can start at a different place on the page.</p></article>
-          <article><h3>Choose a preset</h3><p>Preview one of nine stored patterns on the screen and tap <strong>Start</strong>. The controller loads the matching strokes from Flash.</p><a class="text-link zoom" href="./assets/preset-preview.png" data-alt="Preview sheet of nine MotionScribe preset patterns">Browse the nine patterns <span aria-hidden="true">↗</span></a></article>
-          <article><h3>Run it at the table</h3><p>The touchscreen and both controllers are part of the device. The Nucleo’s B1 button initializes Home and can cancel a running drawing with a lift and return.</p></article>
-        </div>
+        <figure class="mode-presets">
+          <a class="zoom" href="./assets/preset-preview.png"><img src="./assets/preset-preview.png" alt="Preview sheet of the nine patterns stored on MotionScribe" loading="lazy"></a>
+          <figcaption><h3>Start with a pattern.</h3><p>Browse nine built-in designs, preview a favorite, and send it to paper.</p></figcaption>
+        </figure>
       </div>
     </section>
 
     <section class="section demo-section" id="demo" aria-labelledby="demo-title">
       <div class="wrap">
         <div class="section-head split-head">
-          <div><p class="eyebrow">Final demonstration · December 4, 2026</p><h2 id="demo-title">It drew on paper.</h2></div>
-          <p>The integrated prototype completed a pen-on-paper drawing during the ESE 5190 live demonstration.</p>
+          <div><p class="eyebrow">Prototype in action</p><h2 id="demo-title">Bring your ideas to life.</h2></div>
+          <p>During the December 4, 2026 live demonstration, the integrated prototype turned touchscreen input into a drawing on paper.</p>
         </div>
         <div class="demo-grid">
           <figure class="demo-paper">
@@ -80,22 +79,55 @@
             <figcaption><span>Physical output</span><span>Detail from the handwriting demonstration photo</span></figcaption>
           </figure>
           <div class="video-slot" id="final-video">
-            <svg class="video-mark" viewBox="0 0 40 32" aria-hidden="true">
-              <rect x="2" y="2" width="36" height="28" rx="5"/>
-              <path d="m16 10 10 6-10 6z"/>
-            </svg>
+            <svg class="video-mark" viewBox="0 0 40 32" aria-hidden="true"><rect x="2" y="2" width="36" height="28" rx="5"/><path d="m16 10 10 6-10 6z"/></svg>
             <h3>Final demonstration video — Coming soon.</h3>
           </div>
         </div>
       </div>
     </section>
 
+    <section class="creative-vision" aria-labelledby="vision-title">
+      <div class="wrap vision-spread">
+        <div class="vision-title">
+          <p class="eyebrow">The creative vision</p>
+          <h2 id="vision-title">Play. Create.<br><em>Discover.</em></h2>
+          <svg viewBox="0 0 160 82" aria-hidden="true"><path d="M80 41C62 17 49 9 34 11 9 14 3 41 16 59c17 24 43 11 64-18 22-30 44-42 62-21 14 17 5 43-16 48-17 5-33-8-46-27Z"/></svg>
+        </div>
+        <div class="vision-uses">
+          <p>MotionScribe is an interactive creative robotics experience. We imagine it as a hands-on way to connect art and engineering.</p>
+          <dl>
+            <div><dt>Creative play</dt><dd>Try a new shape and see how it lands on the page.</dd></div>
+            <div><dt>STEAM exploration</dt><dd>Connect a finger gesture with the path, timing and joint motion it sets in motion.</dd></div>
+            <div><dt>Personal expression</dt><dd>Explore what a handwritten note or a small sketch can become in ink.</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap stroke-section" id="stroke" aria-labelledby="stroke-title">
+      <div class="section-head split-head">
+        <div><p class="eyebrow">From gesture to paper</p><h2 id="stroke-title">The journey of a stroke.</h2></div>
+        <p>Follow one line from a finger drawing to the movements that put it on paper.</p>
+      </div>
+      <div class="stroke-demo" data-stroke-demo>
+        <svg class="stroke-defs" aria-hidden="true"><defs><path id="ink-curve" pathLength="1" d="M50 50C33 28 22 24 12 33c-10 9-5 27 7 29 11 2 22-8 31-12 13-14 25-27 36-17 13 11 6 29-6 30-11 1-20-4-30-13Z"/></defs></svg>
+        <ol>
+          <li><svg viewBox="0 0 100 90" aria-hidden="true"><rect x="4" y="17" width="92" height="58" rx="7"/><use href="#ink-curve" class="stroke-ink"/></svg><h3>Sketch</h3><p>The touchscreen captures the line and its breaks.</p></li>
+          <li><svg viewBox="0 0 100 90" aria-hidden="true"><path d="M7 24h86M7 49h86M7 74h86M21 18v62M50 18v62M79 18v62"/><use href="#ink-curve" class="stroke-ink stroke-dots"/></svg><h3>Plan</h3><p>The planner fits the path and marks where the pen should lift.</p></li>
+          <li><svg viewBox="0 0 100 90" aria-hidden="true"><path d="m8 69 25-38 33 12 24-25m-11 46H52"/><circle cx="33" cy="31" r="4"/><circle cx="66" cy="43" r="4"/><use href="#ink-curve" class="stroke-ink" transform="translate(34 37) scale(.56)"/></svg><h3>Move</h3><p>Inverse kinematics translates pen positions into joint movements.</p></li>
+          <li><svg viewBox="0 0 100 90" aria-hidden="true"><path d="M11 18h78v58H11zM17 70h66"/><use href="#ink-curve" class="stroke-ink"/></svg><h3>Mark</h3><p>The robot moves a real pen across the page.</p></li>
+        </ol>
+        <div class="stroke-controls"><p>Web illustration of the workflow</p><button type="button" class="button secondary" data-replay-stroke hidden>Replay the stroke <span aria-hidden="true">↻</span></button></div>
+      </div>
+    </section>
+
     <section class="section dark" id="design" aria-labelledby="design-title">
       <div class="wrap">
         <div class="section-head split-head">
-          <div><p class="eyebrow">Technical design</p><h2 id="design-title">Inside MotionScribe.</h2></div>
+          <div><p class="eyebrow">Technical design</p><h2 id="design-title">Engineered to create.</h2></div>
           <p>The Raspberry Pi handles the interface. The STM32 turns both input modes into timed servo commands.</p>
         </div>
+        <p class="technical-specs">7″ touchscreen <span>·</span> 9 built-in presets <span>·</span> 4 active motion axes <span>·</span> Standalone Pi + STM32</p>
         <figure class="architecture">
           <svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <symbol id="icon-screen" viewBox="0 0 32 32"><rect x="4" y="5" width="24" height="17" rx="2"/><path d="M12 27h8m-4-5v5m-6-11 4-4 3 3 5-5"/></symbol>
@@ -190,7 +222,7 @@
     </section>
 
     <section class="section wrap" id="evolution" aria-labelledby="evolution-title">
-      <div class="section-head"><p class="eyebrow">Project evolution</p><h2 id="evolution-title">From concept to demo.</h2></div>
+      <div class="section-head"><p class="eyebrow">Project evolution</p><h2 id="evolution-title">From concept to reality.</h2></div>
       <ol class="timeline">
         <li><h3>Proposal</h3><p>Define two drawing modes and a compliant pen mechanism. The initial concept called for an STM32-centric FreeRTOS design and a V5.0 arm.</p></li>
         <li><h3>Development</h3><p>Move UI to a Pi and keep planning and motion on the STM32. Adapt geometry and pen lift for the delivered V4.0 arm.</p></li>
@@ -205,7 +237,7 @@
 
     <section class="section team-section" id="team" aria-labelledby="team-title">
       <div class="wrap">
-        <div class="section-head"><p class="eyebrow">Team 08</p><h2 id="team-title">Meet the team.</h2></div>
+        <div class="section-head"><p class="eyebrow">Team 08 · Team Infinity</p><h2 id="team-title">Meet the minds behind it.</h2></div>
         <div class="team-grid">
           <figure class="team-photo"><a class="zoom" href="./assets/team.jpg"><img src="./assets/team.jpg" width="1550" height="1162" alt="The three members of Team 08 with the MotionScribe prototype following Demo Day" loading="lazy"></a><figcaption>MotionScribe team after the final demonstration.</figcaption></figure>
           <div class="team-credits">
