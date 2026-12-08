@@ -2,64 +2,85 @@
 
 **Creativity in motion.**
 
-Interactive creative robotics · Team 08 — Infinity · University of Pennsylvania
-ESE 5190 Smart Devices · Fall 2026
+Interactive Creative Robotics · Team 08 — Infinity
 
-[Project website](https://upenn-embedded.github.io/ESE5190-MotionScribe/) · [Final demo video](https://drive.google.com/file/d/1pr331Fegfl4WxxYpgO53VG3bhnjaFLOQ/view) · [Reproduce the system](docs/engineering.md)
+University of Pennsylvania · ESE 5190 Smart Devices · Fall 2026
 
-![MotionScribe prototype with Raspberry Pi touchscreen and the tabletop pen arm](docs/assets/prototype.jpg)
+Fangdong Yuan · Haoyu Shi · Ray Lin
 
-## Touchscreen to ink
+[Project website](https://upenn-embedded.github.io/ESE5190-MotionScribe/) · [Final demo video](https://drive.google.com/file/d/1pr331Fegfl4WxxYpgO53VG3bhnjaFLOQ/view) · [Build and bring-up guide](docs/engineering.md)
 
-Draw on the touchscreen or choose one of nine presets. Tap **Start** and the arm reproduces the strokes on paper, lifting between disconnected paths. The Raspberry Pi and STM32 handle operation without a development PC. Press the Nucleo's B1 button to issue the initial Home command, or to cancel a drawing and request a return from the last commanded pose.
+![The MotionScribe prototype with a touchscreen and tabletop pen arm](docs/assets/prototype.jpg)
+
+## Product overview
+
+Draw on the touchscreen or choose one of nine presets. Tap **Start** to send the job to the arm. It draws each stroke and lifts the pen for transfers. The Raspberry Pi and STM32 run the system without a development PC. The Nucleo's B1 button commands the initial Home pose and cancels active writing with an on-demand return.
 
 ## System architecture
 
 ```mermaid
 flowchart LR
-  UI["Raspberry Pi · touchscreen"] -->|"I²C · 0x42"| Task["STM32F411RE · task parser"]
-  Task --> Path["Ray · stroke boundaries and adaptive sampling"]
-  Path --> Motion["STM32 · Cartesian lookahead and four-axis IK"]
-  Motion --> Replay["20 ms PWM replay"]
-  Replay --> Arm["V4.0 arm · compliant pen holder"]
-  B1["B1"] --> Task
+  Touch["7-inch touchscreen"] --> UI["User interface<br/>Haoyu Shi · Raspberry Pi"]
+  UI -->|"I²C · 0x42"| RX
+  subgraph MCU["NUCLEO-F411RE"]
+    RX["Task reception and validation"] --> Path["Path processing<br/>Ray Lin"]
+    Path --> Motion["Lookahead, four-axis IK and PWM<br/>Fangdong Yuan"]
+    Motion --> Replay["20 ms replay"]
+  end
+  B1["B1"] --> Replay
+  Replay --> Arm["Adeept V4.0 · four servos and compliant pen holder"]
 ```
 
-- **Interface.** The Pi previews selections, submits a preset ID or a handwriting point list in capture order, and polls STM32 task status.
-- **Motion.** Ray's path library preserves stroke boundaries and sampled corners. FangDong's planner scales and places the strokes, adds lift and transit, applies Cartesian speed lookahead, then solves analytical IK and quantizes coordinated yaw, shoulder, elbow, and wrist-roll commands.
-- **Execution.** Bare-metal TIM2/TIM3 drive four servo channels. The foreground replay advances every 20 ms. A cancelled job keeps its last commanded pose as the starting point for one return plan.
-- **Hardware.** A Raspberry Pi 4B with a 7-inch touchscreen and a NUCLEO-F411RE control an Adeept ADA031 V4.0 arm. A passive compliant pen holder accommodates small contact-height variations. See the [wiring and build guide](docs/engineering.md#hardware-and-bring-up).
+### User Interface and Input System (Haoyu Shi)
 
-## Validation
+The Pi handles touch events, collects ordered handwriting strokes, previews patterns, and sends preset IDs or point records through the I²C client. [Interface module](software/user-interface/)
 
-The team demonstrated physical drawing at Demo Day. The final firmware's production-rule Host regression passed all nine presets and 19,725 abort-return starting frames. These are software results for nominal kinematics and commanded PWM. Measured ink accuracy, long-run physical repeatability, and clearance across other installations remain unverified. The six text presets use the integrated typography revision.
+### Path Processing and Adaptive Resampling (Ray Lin)
 
-[Final engineering report](coursework/MotionScribe_README_Final_Demo.md) · [Course evidence and reports](coursework/README.md)
+On the STM32, the path layer validates wire commands, preserves stroke boundaries, loads packed preset points, and adaptively samples curves while retaining corners. [Path-processing module](software/path-processing/)
+
+### Embedded Firmware and Robotic Arm Control (Fangdong Yuan)
+
+The bare-metal application maps the path into the writing workspace, plans Cartesian speeds and pen clearance, and solves analytical four-axis IK for quantized servo commands. Hardware timers generate PWM while replay applies successive frames every 20 ms. [Motion-control module](software/motion-control/)
+
+### Hardware and Mechanical Design
+
+The team adapted an Adeept ADA031 V4.0 arm to draw using a passive compliant pen holder designed by Haoyu Shi and Ray Lin. Fangdong Yuan and Ray Lin led system bring-up. [Wiring, geometry and fabrication records](hardware/) · [Contributions](CONTRIBUTORS.md)
+
+## Repository structure
+
+```text
+software/
+  user-interface/     Pi application and I²C client · Haoyu Shi
+  path-processing/    protocol, sampler, presets and capture project · Ray Lin
+  motion-control/     production firmware and Host/bench tests · Fangdong Yuan
+hardware/             wiring, arm model, BOM and fabrication references
+docs/                 integration guide, protocol contract and GitHub Pages
+coursework/           proposals, reports and original verification evidence
+```
 
 ## Quick start
 
-Clone this repository, install CMake, Ninja, Arm GNU Toolchain and the STM32F4 Device Family Pack, then run:
+Install the toolchain and device pack listed in the [engineering guide](docs/engineering.md#stm32-build-and-verification). From the repository root:
 
 ```sh
-cd FangDong/STM32F411RE_BareMetal
+cd software/motion-control
 cmake --preset motionscribe-v4-mechanical-roll
 cmake --build --preset motionscribe-v4-mechanical-roll
 ```
 
-The ELF and HEX are in `build/motionscribe-v4-mechanical-roll/`. For the Pi, install the packages and identify the touch device in the [interface guide](interface/raspberry-pi/README.md), then run `bash interface/raspberry-pi/start_motionscribe.sh` from the repository root. The [engineering guide](docs/engineering.md) covers CubeIDE download, host tests, and startup order.
+The ELF and HEX are in `software/motion-control/build/motionscribe-v4-mechanical-roll/`. On the Pi, install the [interface dependencies](software/user-interface/README.md) and run `bash software/user-interface/start_motionscribe.sh` from the repository root.
 
-## Repository map
+## Validation
 
-| Directory | Responsibility |
+The team demonstrated drawing on paper at Demo Day. The production Host suite covers all nine presets, multi-stroke handwriting, and 19,725 B1 abort-return starting frames. The Host checks use nominal kinematics and commanded PWM. The physical demo and archived pre-IK captures provide separate hardware evidence. [Reports and datasets](coursework/README.md)
+
+## Where to start
+
+| Problem | First files to check |
 | --- | --- |
-| [FangDong/STM32F411RE_BareMetal](FangDong/STM32F411RE_BareMetal) | Production STM32 app, planner, coordination, configuration, peripheral drivers, Host and PWM bench tests |
-| [Ray/Adaptive_Resampling](Ray/Adaptive_Resampling) | Pinned path and protocol library, presets, and an independent CubeIDE pre-IK capture fixture |
-| [interface/raspberry-pi](interface/raspberry-pi) | Touchscreen app, I²C client and desktop launcher |
-| [docs](docs) | GitHub Pages site, engineering guide and protocol contract |
-| [coursework](coursework) | Proposal, sprints, final report, and original evidence |
-
-FangDong and Ray retain their stable firmware and library paths for existing CubeIDE launches and the pinned integration. Product hardware and calibration are documented in the [arm model](FangDong/STM32F411RE_BareMetal/ARM_MODEL.md), [bring-up guide](docs/engineering.md), and coursework evidence.
-
-[Development and troubleshooting](docs/engineering.md) · [I²C contract](docs/protocol.md) · [中文维护指南](FangDong/STM32F411RE_BareMetal/Note.md)
-
-**Authors** Fangdong Yuan · Haoyu Shi · Ray Lin. [Contributions](CONTRIBUTORS.md)
+| Touch input, GUI or startup | [Pi application](software/user-interface/motionscribe_auto_points_ui.py) and [launcher](software/user-interface/start_motionscribe.sh) |
+| I²C transport or input limits | [Pi client](software/user-interface/motionscribe_point_transport.py), [wire contract](docs/protocol.md) and [STM32 target](software/motion-control/drivers/i2c_target.c) |
+| Preset lettering or sampling | [Preset points](software/path-processing/Core/Src/preset_data.inc) and [adaptive planner](software/path-processing/Core/Src/path_planner.c) |
+| Orientation, drawing height or B1 | [Cartesian planner](software/motion-control/app/hover_plan.c), [calibration](software/motion-control/app/v4_calibration_config.h) and [replay](software/motion-control/app/replay.c) |
+| Build, flash, fabrication or deeper debugging | [Engineering guide](docs/engineering.md), [hardware index](hardware/README.md) and [中文维护指南](software/motion-control/developer-notes.zh.md) |

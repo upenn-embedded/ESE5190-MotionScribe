@@ -17,7 +17,7 @@
 
 彩排时先确认安全起始姿态、悬空 Home 和回程，再放纸验证书写方向、落笔和中止。
 
-1. 确认镜像和已获准测试的机械起始姿态。使用 [Pi 触摸屏程序](../../interface/raspberry-pi/motionscribe_auto_points_ui.py) 的 `--i2c` 模式。上电后先短按一次 B1，等实体 Home 稳定，再提交。
+1. 确认镜像和已获准测试的机械起始姿态。使用 [Pi 触摸屏程序](../user-interface/motionscribe_auto_points_ui.py) 的 `--i2c` 模式。上电后先短按一次 B1，等实体 Home 稳定，再提交。
 2. 从 Emoji 选 Happy，点一次 **START**。UI 的 `PASS` 表示规划成功且已 ACK。等待实际写完、抬笔回 Home，再提交下一项。
 3. 进入手写页，短画一个 L，点 **START**。**CLEAR** 只清除屏幕草稿。UI **PAUSE** 只停本地动画。需要取消已提交任务时按实体 B1。
 4. 接收或规划时按 B1 会丢弃未执行任务，旧上传随后会被拒绝。此时 UI 可能显示 transfer failed，等它退出再重新画或提交。Ready 空闲时重复按 B1 保持原姿态。运动中短按 B1 会丢弃余下轨迹、解除预压、抬笔并回 Home，回程中再按会被忽略。
@@ -59,7 +59,7 @@ Pi 的 `GET_STATUS = COMPLETED` 表示**轨迹规划完成并已发布**。执�
 |---|---|---|
 | **FK / IK** [接口](app/v4_kinematics.h) · [实现](app/v4_kinematics.c) | `v4_joint_fk(geometry, q)` 输入四轴角和 mm 几何，返回未压缩笔尖 XYZ。`v4_joint_ik(geometry, tip, roll, q)` 在指定 Roll 时求四轴角，返回 `MOTION_OK`、`BAD_INPUT` 或 `UNREACHABLE`。`v4_pen_tilt(q)` 返回相对竖直向下的倾角。几何计算可在主机运行。 | 轴定义或机构模型变更时。尺寸数值在配置头改。 |
 | **四轴协同与 PWM 映射** [接口](app/v4_coordination.h) · [实现](app/v4_coordination.c) | 先调用 `v4_path_model_init(&model)`，再用 `v4_path_solve(&model, tip, previous, move, pulse)`。输入目标 XYZ、上一指令帧和阶段，输出四轴 PWM。书写阶段选择 Roll，保持 Yaw 连续，S2/S3 补偿位置。`v4_path_angles()` 反解指令角。`v4_path_tip()` 的 XY 含接触修正，Z 为未压缩笔尖的模型高度。 | 改 Roll 搜索、关节取舍或接触补偿时。 |
-| **Cartesian 规划** [接口](app/hover_plan.h) · [实现](app/hover_plan.c) | `hover_plan()` 接收完整手写记录或 `PresetData`，产出包含 Home、落笔、抬笔、转场和回 Home 的帧，以及状态、帧数和笔画数。固件使用 `hover_plan_poll()`，回调处理 B1 和 I²C。规划器由前台独占，依赖固定版本的 Ray 重采样器、预设和头文件。 | 改路径阶段、轨迹采样或帧容量策略时。 |
+| **Cartesian 规划** [接口](app/hover_plan.h) · [实现](app/hover_plan.c) | `hover_plan()` 接收完整手写记录或 `PresetData`，产出包含 Home、落笔、抬笔、转场和回 Home 的帧，以及状态、帧数和笔画数。固件使用 `hover_plan_poll()`，回调处理 B1 和 I²C。规划器由前台独占，依赖仓库内 Ray 重采样器、预设和头文件。 | 改路径阶段、轨迹采样或帧容量策略时。 |
 | **坐标转换和缩放** [`plan_xy()`、`build_replay()`](app/hover_plan.c) | 内部函数，由 `hover_plan()` 调用。先取 Ray 的 IK 前路径，再统一做 XY 缩放与居中，落笔与抬笔高度由纸面配置决定。 | 改方向或居中方式时。字体大小直接改缩放参数。 |
 | **任务管理** [实现](app/motion_task.c) | Ray 协议调用 `motion_command()` 交接任务，主循环调用 `motion_task_service(poll)` 规划并发布帧，进度及错误写入 `g_motion`。常见拒绝包括 `MOTION_BUSY`、`BAD_TASK_STATE`、`BAD_PRESET_ID`。 | 改输入交接、状态或规划节奏时。 |
 | **Replay / B1** [接口](app/replay.h) · [实现](app/replay.c) | `replay_init()` 求当前 Home 帧。`replay_reserve()` 后使用 `replay_staging()`，规划成功后 `replay_publish(count)`。`replay_service()` 处理按键和帧时钟。首次 B1 下发 Home；后续 B1 可取消未开始任务，书写中则触发回程。 | 改 B1、LD2、回放或缓冲区释放时序时。 |
@@ -140,7 +140,7 @@ static MotionStatus check_job(bool use_mit)
 
 ## D. 参数怎么改
 
-下表中“配置头”指 [`app/v4_calibration_config.h`](app/v4_calibration_config.h)，数组按 S1–S4。机械尺寸、坐标和标定参考见 [ARM_MODEL.md](ARM_MODEL.md)，当前联调值以配置头和本页为准。
+下表中“配置头”指 [`app/v4_calibration_config.h`](app/v4_calibration_config.h)，数组按 S1–S4。机械尺寸、坐标和标定参考见 [../../hardware/arm-model.md](../../hardware/arm-model.md)，当前联调值以配置头和本页为准。
 
 | 参数 | 当前值和单位 | 修改位置及作用 | 修改后验证 |
 |---|---|---|---|
@@ -171,12 +171,12 @@ static MotionStatus check_job(bool use_mit)
 
 ### 固件构建
 
-需要 Git、CMake 3.25+、STM32Cube 的 Ninja、ARM GCC、STM32F4 Device Family Pack 和 CMSIS 依赖。[Ray 配置](cmake/ray-core.cmake) 从本地 Git 对象提取提交 `d9d30e6c3b3fac70a84262879bf2aee89cf09831` 的协议、规划器和预设。该提交位于集成后的 main 历史中，普通 Git clone 即包含所需的预设数据。MIT、UPENN、YALE、ESE 5190、ESE 5360 和 MEAM 6200 的已验证排版已纳入 Ray 数据；预设 ID、笔画数及手写处理沿用原接口。工具链和 pack 目录可通过 `CUBE_BUNDLE_PATH` 和 `CMSIS_PACK_ROOT` 指定。
+需要 Git、CMake 3.25+、STM32Cube 的 Ninja、ARM GCC、STM32F4 Device Family Pack 和 CMSIS 依赖。[路径处理依赖](cmake/ray-core.cmake) 直接使用同一提交下的 [Ray Core](../path-processing/Core)，STM32 和 Host 共享同一份协议、规划器和预设。六种文字排版、预设 ID 和笔画顺序均沿用已发布版本。工具链和 pack 目录可通过 `CUBE_BUNDLE_PATH` 和 `CMSIS_PACK_ROOT` 指定。
 
 从仓库根目录运行。若 CMake 已在 PATH 上，可把 `& $cmake` 换成 `cmake`；安装了其他版本时，使用本机的实际路径。将 Ninja 加入 PATH；若 ARM GCC 不在 PATH，则从 STM32Cube 工具包目录发现。
 
 ~~~powershell
-Set-Location FangDong/STM32F411RE_BareMetal
+Set-Location software/motion-control
 $cmake = Join-Path $env:LOCALAPPDATA 'stm32cube\bundles\cmake\4.4.0+st.1\bin\cmake.exe'
 
 & $cmake --preset motionscribe-v4-mechanical-roll

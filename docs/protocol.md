@@ -1,6 +1,6 @@
 # MotionScribe I²C contract
 
-Use I²C bus 1 and seven-bit address `0x42`. The Pi writes one 64-byte request and reads one 64-byte response. The authoritative implementations are [Ray command declarations](../Ray/Adaptive_Resampling/Core/Inc/i2c_protocol.h), [Ray frame parser](../Ray/Adaptive_Resampling/Core/Src/i2c_protocol.c), [FangDong task adapter](../FangDong/STM32F411RE_BareMetal/protocol/wire_task_data.c), and [Pi transport](../interface/raspberry-pi/motionscribe_point_transport.py). The firmware uses the Ray revision pinned by CMake.
+Use I²C bus 1 and seven-bit address `0x42`. The Pi writes one 64-byte request and reads one 64-byte response. The authoritative implementations are [Ray command declarations](../software/path-processing/Core/Inc/i2c_protocol.h), [Ray frame parser](../software/path-processing/Core/Src/i2c_protocol.c), [FangDong task adapter](../software/motion-control/protocol/wire_task_data.c), and [Pi transport](../software/user-interface/motionscribe_point_transport.py). ARM and Host both use the same checked-in path-processing sources.
 
 | Bytes | Field |
 | --- | --- |

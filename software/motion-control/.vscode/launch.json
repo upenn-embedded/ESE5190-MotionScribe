@@ -5,15 +5,15 @@
       "type": "stlinkgdbtarget",
       "request": "launch",
       "name": "Debug MotionScribe V4 mechanical roll (PWM enabled)",
-      "cwd": "${workspaceFolder}/STM32F411RE_BareMetal",
+      "cwd": "${workspaceFolder}",
       "deviceName": "STM32F411RET6",
       "deviceCore": "Cortex-M4",
       "svdPath": "${env:LOCALAPPDATA}/stm32cube/packs/STMicroelectronics/stm32f4xx_dfp/1.2.0/SVD/STM32F411.svd",
       "serverInterface": "SWD",
       "imagesAndSymbols": [
         {
-          "imageFileName": "${workspaceFolder}/STM32F411RE_BareMetal/build/motionscribe-v4-mechanical-roll/motionscribe_hover.elf",
-          "symbolFileName": "${workspaceFolder}/STM32F411RE_BareMetal/build/motionscribe-v4-mechanical-roll/motionscribe_hover.elf"
+          "imageFileName": "${workspaceFolder}/build/motionscribe-v4-mechanical-roll/motionscribe_hover.elf",
+          "symbolFileName": "${workspaceFolder}/build/motionscribe-v4-mechanical-roll/motionscribe_hover.elf"
         }
       ],
       "runEntry": "main"

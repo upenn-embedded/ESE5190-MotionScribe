@@ -1,6 +1,6 @@
 #include "wire_task_data.h"
 
-// Share the pinned Ray protocol's private buffers so B1 can release them.
+// Share the shared Ray protocol's private buffers so B1 can release them.
 // The protocol implementation and its sequence/retry cache stay intact.
 #define wire_request ray_wire_request
 #include <i2c_protocol.c>

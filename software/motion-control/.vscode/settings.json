@@ -1,5 +1,5 @@
 {
-    "cmake.sourceDirectory": "${workspaceFolder}/STM32F411RE_BareMetal",
+    "cmake.sourceDirectory": "${workspaceFolder}",
     "cmake.useCMakePresets": "always",
     "cmake.configureOnOpen": true
 }

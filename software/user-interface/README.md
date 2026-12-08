@@ -1,4 +1,6 @@
-# Raspberry Pi touchscreen interface
+# User Interface and Input System
+
+Maintainer: Haoyu Shi. The Pi turns touch events into ordered canvas pixels and sends handwriting records or a preset ID over I²C. Firmware determines physical scale and motion.
 
 Use Raspberry Pi OS with a desktop session (labwc/Wayland on the reference build) and Python 3. The UI needs `pygame` and `evdev`. The production client uses Linux `fcntl` and `/dev/i2c-1`. Install and enable I²C:
 
@@ -11,7 +13,7 @@ sudo raspi-config nonint do_i2c 0
 Give the desktop user access to the I²C and touch event devices. On Raspberry Pi OS, the usual groups are `i2c` and `input`; log out and back in after changing group membership. Verify wiring and permissions before opening the UI.
 
 ```sh
-cd interface/raspberry-pi
+cd software/user-interface
 python3 motionscribe_auto_points_ui.py --list-devices
 MOTIONSCRIBE_TOUCH_DEVICE=/dev/input/event4 bash start_motionscribe.sh
 ```

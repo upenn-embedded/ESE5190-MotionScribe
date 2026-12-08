@@ -1,10 +1,10 @@
 # Adeept V4 geometry and calibration
 
-The formal four-axis preset uses the tabletop reference frame and enables PWM. See [the internal guide](Note.md) for build, calibration and deployment details.
+The formal four-axis preset uses the tabletop reference frame and enables PWM. See [the internal guide](../software/motion-control/developer-notes.zh.md) for build, calibration and deployment details.
 
 ## Coordinates and Home
 
-![Side view of the Adeept V4 arm and its measured link distances](docs/arm-geometry.svg)
+![Side view of the Adeept V4 arm and its measured link distances](arm-geometry.svg)
 
 The origin is the intersection of the S1 yaw axis and the tabletop. At zero yaw, +X points forward, +Y follows positive yaw, and +Z points upward. The firmware uses millimeters for positions and radians for joint angles.
 
@@ -20,7 +20,7 @@ The origin is the intersection of the S1 yaw axis and the tabletop. At zero yaw,
 
 The nominal shoulder height is 88 mm. Measure directly from the table to the S2 axis and confirm the forward and lateral offsets. Both offsets are zero in the current model.
 
-S1 is yaw. S2 pitches from vertical toward the front, and S3 is the relative elbow angle toward the front. S4 rolls about the forearm axis from S3 to S4. The right-angle reference is **(0°, 0°, 90°, 0°)**, with the upper arm vertical, the forearm horizontal, and the pen vertical. Its nominal tip position is **(118, 0, 80) mm**. The configured Home uses the historical commanded posture expressed in the mechanical model, **(0°, 17.12°, 60.55°, 0°)**, with nominal TCP **(150, 0, 104) mm**. Current path ranges are in [Note.md](Note.md).
+S1 is yaw. S2 pitches from vertical toward the front, and S3 is the relative elbow angle toward the front. S4 rolls about the forearm axis from S3 to S4. The right-angle reference is **(0°, 0°, 90°, 0°)**, with the upper arm vertical, the forearm horizontal, and the pen vertical. Its nominal tip position is **(118, 0, 80) mm**. The configured Home uses the historical commanded posture expressed in the mechanical model, **(0°, 17.12°, 60.55°, 0°)**, with nominal TCP **(150, 0, 104) mm**. Current path ranges are in [../software/motion-control/developer-notes.zh.md](../software/motion-control/developer-notes.zh.md).
 
 For the nominal zero-offset shoulder, let `φ = π/2 − q2 − q3`, `H` be shoulder height, and `ρ = q4`. In the frame before S1 yaw:
 
@@ -33,7 +33,7 @@ Y = r sin(q1) + s cos(q1)
 Z = z
 ~~~
 
-S4 changes tip position and tool tilt. For a horizontal forearm, 10° of roll adds about 12.7 mm along the local lateral axis and raises the uncompressed tip about 1.1 mm. The solver compensates with S1–S3 and checks the resulting pen tilt. [FK and IK implementation](app/v4_kinematics.c) · [Pose selection and contact compensation](app/v4_coordination.c)
+S4 changes tip position and tool tilt. For a horizontal forearm, 10° of roll adds about 12.7 mm along the local lateral axis and raises the uncompressed tip about 1.1 mm. The solver compensates with S1–S3 and checks the resulting pen tilt. [FK and IK implementation](../software/motion-control/app/v4_kinematics.c) · [Pose selection and contact compensation](../software/motion-control/app/v4_coordination.c)
 
 The formal four-axis build applies **0.124959 mm per input pixel** and centers the path at **(156, 0, 75) mm**. Paper, draw, hover, and transit heights are **75, 75, 80, and 85 mm**, with zero commanded preload. Confirm physical contact and clearance on the assembled arm.
 
@@ -54,8 +54,8 @@ Values are in µs. The old mapping used signs −, −, + for S1–S3 in its hor
 1. With the assembly supported, record each joint's direction, mechanical Home PWM, and several angle/pulse pairs within a usable range. Measure S3 relative to the upper arm and S4 relative to its forearm reference.
 2. Record each joint's safe travel, then select writing and transit windows within it. The transit window must cover the writing window and Home. Measure link and holder clearances with final assembly and cable routing.
 3. Measure paper height, free pen length, usable axial spring stroke, and contact force. Record the setup, firmware revision, commanded pulses, and measured tip at Home and several non-collinear positions.
-4. Enter the values in [v4_calibration_config.h](app/v4_calibration_config.h). Run trajectory and return checks with the measured parameters, then follow the [PWM enable procedure](Note.md#e-构建测试与运行). Confirm a safe starting pose before the first B1 press, because the STM32 has no joint position feedback.
+4. Enter the values in [v4_calibration_config.h](../software/motion-control/app/v4_calibration_config.h). Run trajectory and return checks with the measured parameters, then follow the [PWM enable procedure](../software/motion-control/developer-notes.zh.md#e-构建测试与运行). Confirm a safe starting pose before the first B1 press, because the STM32 has no joint position feedback.
 
 ## Preset verification
 
-The production-rule host regression passed nine preset paths, multi-stroke handwriting, and 19,658 abort-return starts. The MIT preset is ID 10 and uses 1,830 replay frames. See the [current verification summary](Note.md#f-当前验证结果与联调配置) for configuration and hardware checks.
+The production-rule host regression passed nine preset paths, multi-stroke handwriting, and 19,725 abort-return starts. The MIT preset is ID 10 and uses 1,767 replay frames. See the [current verification summary](../software/motion-control/developer-notes.zh.md#f-当前验证结果与联调配置) for configuration and hardware checks.

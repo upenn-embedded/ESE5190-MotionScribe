@@ -33,27 +33,27 @@ The Pi handles interaction and fits handwriting to the upload budget. The STM32 
 
 ### Touchscreen Interface and Input Processing
 
-Haoyu's Pi front end reads Linux `evdev` touch events, maps device coordinates into canvas pixels, and uses contact changes to separate strokes. Jobs within the 384-point upload budget retain the captured samples. For longer jobs, the Pi removes consecutive duplicates, densifies each stroke with centripetal Catmull–Rom, and allocates evenly spaced arc-length samples in proportion to stroke length. The preset editing and preview tools also interpolate strokes. During a preset job, the Pi sends only an ID, and the STM32 loads the stored strokes. [Pi input processing](../interface/raspberry-pi/motionscribe_auto_points_ui.py) · [Preset authoring records](pi-mvp/MotionScribe_9_Preset_Packets/README.txt)
+Haoyu's Pi front end reads Linux `evdev` touch events, maps device coordinates into canvas pixels, and uses contact changes to separate strokes. Jobs within the 384-point upload budget retain the captured samples. For longer jobs, the Pi removes consecutive duplicates, densifies each stroke with centripetal Catmull–Rom, and allocates evenly spaced arc-length samples in proportion to stroke length. The preset editing and preview tools also interpolate strokes. During a preset job, the Pi sends only an ID, and the STM32 loads the stored strokes. [Pi input processing](../software/user-interface/motionscribe_auto_points_ui.py) · [Preset authoring records](pi-mvp/MotionScribe_9_Preset_Packets/README.txt)
 
 ### Embedded Communication and Task Management
 
-The STM32 checks CRC-16, packet sequence, and chunk offsets before reassembling handwriting in SRAM or retrieving a preset from Flash. Explicit task states distinguish upload, planning, and replay, so an accepted plan and a finished drawing have separate status. The planner publishes a valid job to a bounded replay buffer. [Pi transport](../interface/raspberry-pi/motionscribe_point_transport.py) · [STM32 task manager](../FangDong/STM32F411RE_BareMetal/app/motion_task.c)
+The STM32 checks CRC-16, packet sequence, and chunk offsets before reassembling handwriting in SRAM or retrieving a preset from Flash. Explicit task states distinguish upload, planning, and replay, so an accepted plan and a finished drawing have separate status. The planner publishes a valid job to a bounded replay buffer. [Pi transport](../software/user-interface/motionscribe_point_transport.py) · [STM32 task manager](../software/motion-control/app/motion_task.c)
 
 ### Geometric Path Generation and Adaptive Resampling
 
-Ray's STM32 planner fits centripetal Catmull–Rom segments stroke by stroke and subdivides them until spacing and chord-error bounds are met. It retains input knots and stop markers at sharp corners and falls back to straight segments where smoothing would distort the intended geometry. The sampled path is then centered and scaled into the arm's writing area. [Pinned Ray planner](https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/7760674fc3a4ceb524f68e0ce46f33820c9fb640/Ray/Adaptive_Resampling/Core/Src/path_planner.c) · [Paper mapping](../FangDong/STM32F411RE_BareMetal/app/hover_plan.c)
+Ray's STM32 planner fits centripetal Catmull–Rom segments stroke by stroke and subdivides them until spacing and chord-error bounds are met. It retains input knots and stop markers at sharp corners and falls back to straight segments where smoothing would distort the intended geometry. The sampled path is then centered and scaled into the arm's writing area. [Pinned Ray planner](https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/7760674fc3a4ceb524f68e0ce46f33820c9fb640/software/path-processing/Core/Src/path_planner.c) · [Paper mapping](../software/motion-control/app/hover_plan.c)
 
 ### Cartesian Trajectory and Velocity Planning
 
-The motion planner separates travel, lowering, drawing, and lifting. Forward and backward velocity lookahead enforce speed and acceleration limits and bring drawing motion to zero at marked stops. The resulting Cartesian trajectory is sampled on the servo frame clock. [Trajectory planner](../FangDong/STM32F411RE_BareMetal/app/hover_plan.c)
+The motion planner separates travel, lowering, drawing, and lifting. Forward and backward velocity lookahead enforce speed and acceleration limits and bring drawing motion to zero at marked stops. The resulting Cartesian trajectory is sampled on the servo frame clock. [Trajectory planner](../software/motion-control/app/hover_plan.c)
 
 ### Four-axis Kinematics and Joint Coordination
 
-For drawing targets, Fangdong's solver searches wrist-roll candidates, solves the other three joints analytically, and favors small changes between successive commands. Travel and pen-tilt limits constrain the choice. Forward kinematics checks the modeled pen-tip position after PWM quantization. [Arm geometry and kinematics](../FangDong/STM32F411RE_BareMetal/ARM_MODEL.md)
+For drawing targets, Fangdong's solver searches wrist-roll candidates, solves the other three joints analytically, and favors small changes between successive commands. Travel and pen-tilt limits constrain the choice. Forward kinematics checks the modeled pen-tip position after PWM quantization. [Arm geometry and kinematics](../hardware/arm-model.md)
 
 ### Embedded Motion Execution
 
-Calibrated angle-to-pulse maps convert joint targets to PWM. TIM2 and TIM3 drive four synchronized channels, and replay advances at a fixed period. The first B1 press commands Home. During drawing, B1 cancels the rest of the job and plans a lift and return from the last commanded pose. [PWM driver](../FangDong/STM32F411RE_BareMetal/drivers/servo_pwm.c) · [Replay](../FangDong/STM32F411RE_BareMetal/app/replay.c)
+Calibrated angle-to-pulse maps convert joint targets to PWM. TIM2 and TIM3 drive four synchronized channels, and replay advances at a fixed period. The first B1 press commands Home. During drawing, B1 cancels the rest of the job and plans a lift and return from the last commanded pose. [PWM driver](../software/motion-control/drivers/servo_pwm.c) · [Replay](../software/motion-control/app/replay.c)
 
 ### Mechanical Design and Physical Integration
 
@@ -74,7 +74,7 @@ The tables trace the eleven Proposal requirements and identify the evidence for 
 | SRS-05 | Complete repeated jobs without buffer overrun or task failure. | **Host regression passed.** All nine presets and multi-stroke handwriting planned successfully. Protocol tests checked buffer limits and job reuse. |
 | SRS-06 | Provide motion timing independent of the PWM frame period. | **Completed — Revised Implementation.** Configured velocity limits and Cartesian lookahead set drawing speed. The timer period stays at 20 ms. |
 
-[Trajectory tests](../FangDong/STM32F411RE_BareMetal/tests/host/trajectory_test.c) · [Protocol tests](../FangDong/STM32F411RE_BareMetal/tests/host/protocol_test.c) · [Replay tests](../FangDong/STM32F411RE_BareMetal/tests/host/replay_test.c)
+[Trajectory tests](../software/motion-control/tests/host/trajectory_test.c) · [Protocol tests](../software/motion-control/tests/host/protocol_test.c) · [Replay tests](../software/motion-control/tests/host/replay_test.c)
 
 ### Hardware Requirements Specification (HRS) Results
 
@@ -86,7 +86,7 @@ The tables trace the eleven Proposal requirements and identify the evidence for 
 | HRS-04 | Lift the pen between strokes without leaving connecting marks. | **PASS (host trajectory).** Verified distinct draw, lift, and transfer phases in the planned motion. |
 | HRS-05 | Draw the intended strokes inside the working area with repeatable geometry. | **Core drawing demonstrated.** The integrated arm produced a physical drawing during the final demo. |
 
-[Hardware integration and bring-up](MotionScribe_README_MVP_Final.md#mvp-demo) · [Paper setup and lift settings](../FangDong/STM32F411RE_BareMetal/app/v4_calibration_config.h)
+[Hardware integration and bring-up](MotionScribe_README_MVP_Final.md#mvp-demo) · [Paper setup and lift settings](../software/motion-control/app/v4_calibration_config.h)
 
 ![Overlay of original handwriting and STM32 pre-IK drawing geometry](MVP_Demo/preik_handwriting_result/overlay.png)
 
