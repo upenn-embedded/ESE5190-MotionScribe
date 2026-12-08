@@ -25,8 +25,8 @@
   <meta name="twitter:image" content="https://upenn-embedded.github.io/ESE5190-MotionScribe/assets/motionscribe-social.jpg">
   <meta name="twitter:image:alt" content="MotionScribe, Creativity in motion. Concept visualization of a robot drawing a fern, credited to Team 08 — Infinity.">
   <link rel="icon" href="./ink-mark.svg?v=lifted-ink" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=infinity-1">
-  <script src="./site.js?v=ink-motion-1" defer></script>
+  <link rel="stylesheet" href="./styles.css?v=product-demo-2">
+  <script src="./site.js?v=product-demo-2" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -35,7 +35,7 @@
       <a class="brand" href="#top"><img src="./ink-mark.svg?v=lifted-ink" alt="" width="27" height="27"> MotionScribe</a>
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" hidden>Menu <span aria-hidden="true">+</span></button>
       <nav id="site-nav" aria-label="Main navigation">
-        <a href="#experience">Experience</a><a href="#design">Engineering</a><a href="#verification">Validation</a><a href="#team">Team</a><a href="#documents">Documents</a>
+        <a href="#experience">Experience</a><a href="#design">Engineering</a><a href="#verification">Validation</a><a href="#final-video">Demo</a><a href="#team">Team</a><a href="#documents">Documents</a>
       </nav>
       <a class="source-nav" href="https://github.com/upenn-embedded/ESE5190-MotionScribe">GitHub <span aria-hidden="true">↗</span></a>
     </div>
@@ -63,34 +63,6 @@
     </section>
 
 
-    <section class="section wrap creative-modes" id="experience" aria-labelledby="experience-title">
-      <div class="section-head split-head">
-        <div><p class="eyebrow">The working prototype</p><h2 id="experience-title">From imagination to ink.</h2></div>
-        <p>Sketch on a touchscreen or choose a pattern. MotionScribe takes over from there, moving a real pen across the page.</p>
-      </div>
-      <div class="prototype-spread">
-        <figure class="product-stage">
-          <a class="zoom" href="./assets/prototype.jpg"><img src="./assets/prototype.jpg" srcset="./assets/prototype-mobile.jpg 850w, ./assets/prototype.jpg 1448w" sizes="(max-width: 760px) 100vw, 54vw" width="1448" height="1086" alt="The actual tabletop MotionScribe prototype with a bright orange arm, touchscreen, control board and pen holder" loading="lazy"></a>
-          <figcaption>Final prototype · Pi touchscreen, STM32 and four-axis arm</figcaption>
-        </figure>
-        <figure class="prototype-ink">
-          <a class="zoom" href="./assets/paper-detail.jpg"><img src="./assets/paper-detail.jpg" width="554" height="458" alt="The prototype's real pen and an I-heart-EE drawing on paper" loading="lazy"></a>
-          <figcaption>Ink drawn by the working prototype</figcaption>
-        </figure>
-      </div>
-
-      <div class="mode-spread">
-        <figure class="mode-hand">
-          <a class="zoom" href="./assets/handwriting-demo.jpg"><img src="./assets/handwriting-demo.jpg" width="1276" height="958" alt="A hand tapping Start on the real touchscreen next to the arm and its handwritten drawing" loading="lazy"></a>
-          <figcaption><h3>Draw something of your own.</h3><p>Sketch on the touchscreen. Lift your finger to finish a stroke, then tap <strong>Start</strong> to send it to the arm.</p></figcaption>
-        </figure>
-        <figure class="mode-presets">
-          <a class="zoom" href="./assets/preset-preview.png"><img src="./assets/preset-preview.png" alt="Preview sheet of the nine patterns stored on MotionScribe" loading="lazy"></a>
-          <figcaption><h3>Start with a pattern.</h3><p>Browse nine built-in designs, preview a favorite, and send it to paper.</p></figcaption>
-        </figure>
-      </div>
-    </section>
-
     <section class="creative-vision" aria-labelledby="vision-title">
       <div class="wrap vision-spread">
         <div class="vision-title">
@@ -108,6 +80,58 @@
         </div>
       </div>
     </section>
+
+    <section class="section wrap creative-modes" id="experience" aria-labelledby="experience-title">
+      <div class="section-head split-head">
+        <div><p class="eyebrow">The working prototype</p><h2 id="experience-title">Meet MotionScribe.</h2></div>
+        <p>A standalone tabletop system pairs a touchscreen with a four-axis arm to draw on paper.</p>
+      </div>
+      <div class="system-spread">
+        <figure class="photo-figure system-figure">
+          <a class="zoom photo-surface" href="./assets/prototype.jpg" aria-label="Enlarge the complete MotionScribe prototype photograph">
+            <img src="./assets/prototype.jpg" srcset="./assets/prototype-mobile.jpg 850w, ./assets/prototype.jpg 1448w" sizes="(max-width: 760px) 100vw, 54vw" width="1448" height="1086" alt="Complete MotionScribe prototype with the touchscreen, control board, and orange four-axis arm." loading="lazy">
+          </a>
+          <figcaption>Complete MotionScribe prototype <span>Tap or click to enlarge</span></figcaption>
+        </figure>
+        <div class="system-copy">
+          <h3>Everything on one table.</h3>
+          <p>The touchscreen takes the drawing. The STM32 commands the arm. A real pen puts the result on paper.</p>
+          <a class="text-link" href="#touch-to-ink">Follow a drawing <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+      <div class="section-head split-head touch-heading" id="touch-to-ink">
+        <h3>From touch to ink.</h3>
+        <p>Follow the drawing from the Start button to the tip of the pen.</p>
+      </div>
+      <div class="touch-spread">
+        <figure class="photo-figure touch-figure">
+          <a class="zoom photo-surface" href="./assets/touch-to-ink.webp" aria-label="Enlarge the touchscreen-to-paper photograph">
+            <img src="./assets/touch-to-ink.webp" width="1447" height="1087" alt="A finger taps Start on the MotionScribe touchscreen beside the orange arm drawing the same I-heart-EE sketch on paper." loading="lazy">
+            <span class="photo-pin" style="--x: 36.5%; --y: 46%" aria-hidden="true">1</span>
+            <span class="photo-pin" style="--x: 32%; --y: 33%" aria-hidden="true">2</span>
+            <span class="photo-pin" style="--x: 65%; --y: 60%" aria-hidden="true">3</span>
+          </a>
+          <figcaption>MotionScribe in handwriting mode <span>Tap or click to enlarge</span></figcaption>
+        </figure>
+        <ol class="photo-notes touch-notes">
+          <li><span class="photo-index" aria-hidden="true">1</span><div><h3>Touch input</h3><p>Sketch with a fingertip and tap <strong>Start</strong> to send the drawing.</p></div></li>
+          <li><span class="photo-index" aria-hidden="true">2</span><div><h3>Embedded execution</h3><p>The Raspberry Pi sends the strokes to the STM32, which plans the path and drives the servos.</p></div></li>
+          <li><span class="photo-index" aria-hidden="true">3</span><div><h3>Physical output</h3><p>The arm guides a real pen across the sheet, lifting it between strokes.</p></div></li>
+        </ol>
+      </div>
+
+      <div class="prototype-followup">
+        <div>
+          <h3>Start with a pattern.</h3>
+          <p>Choose from nine built-in designs. Presets and freehand sketches run through the same standalone drawing system.</p>
+        </div>
+        <figure>
+          <a class="zoom" href="./assets/preset-preview.png"><img src="./assets/preset-preview.png" alt="Preview sheet of the nine patterns stored on MotionScribe" loading="lazy"></a>
+        </figure>
+      </div>
+    </section>
+
+
 
     <section class="section wrap stroke-section" id="stroke" aria-labelledby="stroke-title">
       <div class="section-head split-head">
@@ -411,17 +435,32 @@
         </div>
       </article>
 
-      <article class="engineering-story story-mechanical">
-        <figure class="tech-figure mechanical-figure">
-          <a class="zoom" href="./assets/pen-mount-concept.png"><img src="./assets/pen-mount-concept.png" alt="Proposal cross-section of the guided pen carriage and passive compliance element" loading="lazy"></a>
-          <figcaption>Proposal cross-section · guided carriage and elastic element</figcaption>
+      <article class="engineering-story story-mechanical" id="mechanical-design" aria-labelledby="mechanical-title">
+        <div class="story-copy mechanical-intro">
+          <p class="eyebrow">04 / Mechanical design</p>
+          <h3 id="mechanical-title">Give the pen room to yield.</h3>
+          <p>Drawing depends on how the pen meets the page. The arm controls lift and descent, while a guided holder lets the pen move slightly along its own axis.</p>
+        </div>
+        <figure class="photo-figure arm-figure">
+          <a class="zoom photo-surface" href="./assets/arm-portrait.webp" aria-label="Enlarge the robotic arm photograph">
+            <img src="./assets/arm-portrait.webp" width="1086" height="1448" alt="Close-up of the orange Adeept V4.0 arm with its white pen holder, articulated linkages, exposed servo motors and tabletop base." loading="lazy">
+            <span class="photo-pin" style="--x: 39%; --y: 13%" aria-hidden="true">1</span>
+            <span class="photo-pin" style="--x: 33%; --y: 52%" aria-hidden="true">2</span>
+            <span class="photo-pin" style="--x: 62%; --y: 86%" aria-hidden="true">3</span>
+          </a>
+          <figcaption>Adeept V4.0 prototype arm <span>Tap or click to enlarge</span></figcaption>
         </figure>
-        <div class="story-copy">
-          <p class="eyebrow">04 / Mechanical compliance</p>
-          <h3>Give the pen room to yield.</h3>
-          <p>The arm controls height for pen-up and pen-down. The 3D-printed telescoping holder adds passive spring travel so the pen can follow small variations in paper height. Its guide supports the pen laterally while it moves along its own axis.</p>
+        <div class="story-copy mechanical-detail">
+          <ol class="photo-notes arm-notes">
+            <li><span class="photo-index" aria-hidden="true">1</span><div><h4>Passive compliant pen holder</h4><p>A 3D-printed telescoping guide supports the pen laterally. Spring travel accommodates small variations in paper height.</p></div></li>
+            <li><span class="photo-index" aria-hidden="true">2</span><div><h4>Servo-driven joints</h4><p>The linkages position the tip as base yaw, shoulder, elbow and wrist roll work together. <a href="#kinematics">Explore the four-axis model</a>.</p></div></li>
+            <li><span class="photo-index" aria-hidden="true">3</span><div><h4>Tabletop assembly</h4><p>The base supports the articulated arm beside the sheet and touchscreen.</p></div></li>
+          </ol>
           <p>Moving from the proposed V5.0 arm to the delivered V4.0 forced a new linkage model, pulse-to-angle calibration and lift approach. Physical fit, usable travel and contact consistency still depend on the assembled arm, pen length and paper height.</p>
-          <a class="text-link" href="./documents/MotionScribe_README_MVP_Final.pdf">Mechanical build and integration notes ↗</a>
+          <div class="mechanical-links">
+            <a class="text-link zoom" href="./assets/pen-mount-concept.png" data-alt="Proposal cross-section of the guided pen carriage and passive compliance element">Pen-holder cross-section ↗</a>
+            <a class="text-link" href="./documents/MotionScribe_README_MVP_Final.pdf">Build and integration notes ↗</a>
+          </div>
         </div>
       </article>
     </section>
@@ -457,7 +496,7 @@
           <table aria-labelledby="srs-title">
             <thead><tr><th scope="col">ID</th><th scope="col">Requirement and final scope</th><th scope="col">Method, evidence and result</th></tr></thead>
             <tbody>
-              <tr><th scope="row">SRS-01</th><td>Run touchscreen and preset jobs through one standalone pipeline.</td><td><span class="result physical">Core workflow demonstrated</span><p>The Pi and STM32 processed one handwriting job and six presets at MVP. The arm drew on paper at Demo Day. A recording of both modes on the same build with the development PC disconnected is pending.</p><a href="./documents/MotionScribe_README_MVP_Final.pdf">MVP integration logs</a> · <a href="#demo">Physical demonstration</a></td></tr>
+              <tr><th scope="row">SRS-01</th><td>Run touchscreen and preset jobs through one standalone pipeline.</td><td><span class="result physical">Core workflow demonstrated</span><p>The Pi and STM32 processed one handwriting job and six presets at MVP. The arm drew on paper at Demo Day. A recording of both modes on the same build with the development PC disconnected is pending.</p><a href="./documents/MotionScribe_README_MVP_Final.pdf">MVP integration logs</a> · <a href="#drawing-evidence">Physical demonstration</a></td></tr>
               <tr><th scope="row">SRS-02</th><td>Preserve stroke boundaries and generate pen-up travel.</td><td><span class="result tested">Verified for tested paths</span><p>A two-stroke host test checked the lift sequence. An on-board pre-IK capture retained five handwriting strokes.</p><a href="./assets/preik-overlay.png">STM32 capture</a> · <a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/FangDong/STM32F411RE_BareMetal/tests/host/trajectory_test.c">Host trajectory test</a></td></tr>
               <tr><th scope="row">SRS-03</th><td>Respond to controls and discard unexecuted motion on cancel. The Proposal targets 100 ms to handle Start, Pause and Cancel events.</td><td><span class="result revised">Revised controls · host tested</span><p>Touchscreen Start submits the job. B1 handles physical cancel. Host replay and protocol tests covered cancellation, return and the next job. The original latency and pause checks remain open.</p><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/tree/main/FangDong/STM32F411RE_BareMetal/tests/host">Replay and protocol tests</a></td></tr>
               <tr><th scope="row">SRS-04</th><td>Reject invalid paths before motion and show the reason on the display.</td><td><span class="result tested">Tested cases passed on host</span><p>An out-of-bounds job returned <code>OUTSIDE</code>. A capacity-limited job returned <code>FULL</code> with zero output frames. Full invalid-path coverage and end-to-end UI reporting remain open.</p><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/FangDong/STM32F411RE_BareMetal/tests/host/trajectory_test.c">Host trajectory test</a></td></tr>
@@ -469,36 +508,18 @@
           <table aria-labelledby="hrs-title">
             <thead><tr><th scope="col">ID</th><th scope="col">Requirement and final scope</th><th scope="col">Method, evidence and result</th></tr></thead>
             <tbody>
-              <tr><th scope="row">HRS-01</th><td>Generate timed PWM on four installed axes. The provisional Proposal target is 20.0 ± 0.2 ms with pulse-width error within ±10 μs.</td><td><span class="result physical">Actuation demonstrated</span><p>A bench SG92R moved under TIM3 pulse changes and the final timer-driven arm drew on paper. The annotated S3 bench record gives 19.73 ms, below the provisional 19.80–20.20 ms range. Full tolerance testing under load remains open.</p><a href="./assets/pwm-s3-annotated.png">Annotated S3 bench measurement</a> · <a href="#demo">Arm drawing</a></td></tr>
+              <tr><th scope="row">HRS-01</th><td>Generate timed PWM on four installed axes. The provisional Proposal target is 20.0 ± 0.2 ms with pulse-width error within ±10 μs.</td><td><span class="result physical">Actuation demonstrated</span><p>A bench SG92R moved under TIM3 pulse changes and the final timer-driven arm drew on paper. The annotated S3 bench record gives 19.73 ms, below the provisional 19.80–20.20 ms range. Full tolerance testing under load remains open.</p><a href="./assets/pwm-s3-annotated.png">Annotated S3 bench measurement</a> · <a href="#drawing-evidence">Arm drawing</a></td></tr>
               <tr><th scope="row">HRS-02</th><td>Accept physical inputs. The final interface uses the touchscreen and Nucleo B1. The Proposal targets repeated trials with two buttons and an ADC speed knob.</td><td><span class="result revised">Revised inputs · touchscreen exercised</span><p>Both modes were exercised on the physical 7-inch display. B1 Home and cancel are covered by the firmware and host tests. The original repeated-input and ADC trials remain open.</p><a href="./assets/handwriting-demo.jpg">Touchscreen evidence</a> · <a href="./documents/MotionScribe_README_MVP_Final.pdf">MVP hardware checks</a></td></tr>
-              <tr><th scope="row">HRS-03</th><td>Complete five consecutive drawings without a servo-power-induced MCU reset.</td><td><span class="result physical">Live drawing completed</span><p>The integrated controller and servo supply supported the demonstrated draw. Rail monitoring and a five-run reset log remain open.</p><a href="#demo">Final demonstration</a></td></tr>
+              <tr><th scope="row">HRS-03</th><td>Complete five consecutive drawings without a servo-power-induced MCU reset.</td><td><span class="result physical">Live drawing completed</span><p>The integrated controller and servo supply supported the demonstrated draw. Rail monitoring and a five-run reset log remain open.</p><a href="#drawing-evidence">Final demonstration</a></td></tr>
               <tr><th scope="row">HRS-04</th><td>Complete five pen-up transfers without unintended connecting marks.</td><td><span class="result tested">Host phase sequence passed</span><p>Host trajectory tests checked distinct draw, lift and transfer phases. The five-transfer physical ink inspection remains open.</p><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/FangDong/STM32F411RE_BareMetal/tests/host/trajectory_test.c">Host trajectory test</a></td></tr>
               <tr><th scope="row">HRS-05</th><td>Draw all strokes of a fixed line-and-square pattern within the calibrated area in five consecutive runs.</td><td><span class="result physical">Core drawing demonstrated</span><p>The integrated arm produced ink on paper during the final demo. The fixed-pattern repeatability trial and physical path-error measurements remain open.</p><a href="./assets/paper-detail.jpg">Physical drawing detail</a></td></tr>
             </tbody>
           </table>
         </div>
-        <aside class="measurement-note"><h3>Limits of the physical evidence</h3><p>The team has a final drawing photo, touchscreen observations and a limited bench timing record. The full installed-channel PWM tolerances, input latency, rail stability, pen-up clearance and five-run physical repeatability still require controlled measurements.</p></aside>
+        <aside class="measurement-note" id="drawing-evidence"><h3>Limits of the physical evidence</h3><p>The team has a final drawing photo, touchscreen observations and a limited bench timing record. The full installed-channel PWM tolerances, input latency, rail stability, pen-up clearance and five-run physical repeatability still require controlled measurements.</p></aside>
       </div>
     </section>
 
-    <section class="section demo-section" id="demo" aria-labelledby="demo-title">
-      <div class="wrap">
-        <div class="section-head split-head">
-          <div><p class="eyebrow">Physical evidence</p><h2 id="demo-title">The final demonstration.</h2></div>
-          <p>During the December 4, 2026 live demonstration, the integrated prototype turned touchscreen input into a drawing on paper.</p>
-        </div>
-        <div class="demo-grid">
-          <figure class="demo-paper">
-            <a class="zoom" href="./assets/paper-detail.jpg"><img src="./assets/paper-detail.jpg" width="554" height="458" alt="Close-up of the pen and the actual I-heart-EE handwriting trace on paper" loading="lazy"></a>
-            <figcaption><span>Physical output</span><span>Detail from the handwriting demonstration photo</span></figcaption>
-          </figure>
-          <div class="video-slot" id="final-video">
-            <svg class="video-mark" viewBox="0 0 40 32" aria-hidden="true"><rect x="2" y="2" width="36" height="28" rx="5"/><path d="m16 10 10 6-10 6z"/></svg>
-            <h3>Final demonstration video — Coming soon.</h3>
-          </div>
-        </div>
-      </div>
-    </section>
 
     <section class="section wrap" id="evolution" aria-labelledby="evolution-title">
       <div class="section-head"><p class="eyebrow">Project evolution</p><h2 id="evolution-title">From concept to reality.</h2></div>
@@ -511,6 +532,29 @@
       <div class="reflection">
         <div><p class="eyebrow">Conclusion &amp; reflection</p><h2>Calibration is part of motion design.</h2></div>
         <div><p>The most important milestone was joining the touchscreen, communication link, planner and arm into one working device. The Pi–STM32 split let the team test job delivery, stroke geometry and actuation independently. Moving to the V4.0 arm forced a new model and new pen approach and lift motions.</p><p>For the next revision, we would calibrate pulse width against joint angle and establish the paper plane earlier. Five identical line-and-square drawings, scanned and compared with the target, would quantify error and repeatability. Joint or pen-tip feedback and tighter mechanical components would address play and servo tolerances.</p></div>
+      </div>
+    </section>
+
+    <section class="section demo-section" id="demo" aria-labelledby="demo-title">
+      <div class="wrap demo-wrap">
+        <div class="section-head split-head">
+          <div><p class="eyebrow">Final demonstration</p><h2 id="demo-title">See MotionScribe in action.</h2></div>
+          <p>From digital imagination to real ink. Watch the working prototype in action.</p>
+        </div>
+        <!-- Set the source to a relative MP4, a YouTube embed URL, or a Google Drive /preview URL.
+             Set the poster to a 1920 × 1080 image, preferably a still from the final video intro. -->
+        <div class="video-slot" id="final-video" data-video-src="https://drive.google.com/file/d/1pr331Fegfl4WxxYpgO53VG3bhnjaFLOQ/preview" data-video-poster="">
+          <div class="video-cover">
+            <img class="video-poster" alt="" loading="lazy" hidden>
+            <div class="video-brand">
+              <img src="./ink-mark.svg?v=lifted-ink" width="52" height="52" alt="" loading="lazy">
+              <span>MotionScribe</span>
+              <h3>Final demonstration video</h3>
+              <button class="button secondary" type="button" data-load-video hidden>Load demonstration video</button>
+            </div>
+          </div>
+        </div>
+        <p class="demo-fallback">3 min 03 sec · <a href="https://drive.google.com/file/d/1pr331Fegfl4WxxYpgO53VG3bhnjaFLOQ/view?usp=drive_link" target="_blank" rel="noopener">Open video in Google Drive</a></p>
       </div>
     </section>
 

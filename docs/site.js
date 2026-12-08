@@ -52,7 +52,9 @@ if (typeof lightbox.showModal === "function") {
   lightbox.addEventListener("click", (event) => {
     if (event.target === lightbox) lightbox.close();
   });
-  lightbox.addEventListener("close", () => enlarged.removeAttribute("src"));
+  lightbox.addEventListener("close", () => {
+    if (!lightbox.open) enlarged.removeAttribute("src");
+  });
 }
 
 const strokeDemo = document.querySelector("[data-stroke-demo]");
@@ -75,3 +77,59 @@ replayStroke.addEventListener("click", () => {
 strokeDemo.querySelector("li:last-child .stroke-ink").addEventListener("animationend", () => {
   strokeDemo.classList.remove("is-replaying");
 });
+
+const finalVideo = document.querySelector("#final-video");
+const finalVideoSource = finalVideo?.dataset.videoSrc?.trim();
+
+if (finalVideoSource) {
+  let url;
+  try {
+    url = new URL(finalVideoSource, document.baseURI);
+  } catch {
+    // An invalid source leaves the coming-soon state visible.
+  }
+
+  const isWeb = url && (url.protocol === "https:" || (url.protocol === "http:" && location.protocol === "http:"));
+  const isFilePreview = url?.protocol === "file:" && location.protocol === "file:";
+  const isDirect = (isWeb || isFilePreview) && /\.mp4$/i.test(url.pathname);
+  const isEmbed = url?.protocol === "https:" && (
+    (["www.youtube-nocookie.com", "www.youtube.com"].includes(url.hostname)
+      && /^\/embed\/[\w-]+$/.test(url.pathname))
+    || (url.hostname === "drive.google.com" && /^\/file\/d\/[\w-]+\/preview$/.test(url.pathname))
+  );
+
+  if (isDirect || isEmbed) {
+    const cover = finalVideo.querySelector(".video-cover");
+    const loadVideo = finalVideo.querySelector("[data-load-video]");
+    const poster = finalVideo.dataset.videoPoster?.trim();
+    const posterImage = finalVideo.querySelector(".video-poster");
+    finalVideo.querySelector("h3").hidden = true;
+    if (poster) {
+      posterImage.addEventListener("load", () => {
+        finalVideo.classList.add("has-video-poster");
+      }, { once: true });
+      posterImage.hidden = false;
+      posterImage.src = poster;
+    }
+    loadVideo.hidden = false;
+    loadVideo.addEventListener("click", () => {
+      const player = document.createElement(isDirect ? "video" : "iframe");
+      if (isDirect) {
+        player.src = url.href;
+        player.controls = true;
+        player.playsInline = true;
+        player.preload = "metadata";
+        player.setAttribute("aria-label", "Final MotionScribe demonstration");
+        if (poster) player.poster = poster;
+      } else {
+        player.src = url.origin + url.pathname;
+        player.title = "Final MotionScribe demonstration";
+        player.allow = "encrypted-media; picture-in-picture; fullscreen";
+        player.allowFullscreen = true;
+      }
+      player.tabIndex = 0;
+      cover.replaceWith(player);
+      player.focus();
+    }, { once: true });
+  }
+}
