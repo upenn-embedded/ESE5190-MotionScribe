@@ -51,4 +51,6 @@ First verify firmware and Pi communication with servo power isolated. Start the 
 | Mechanical fabrication | Use the [assembly and fabrication index](../hardware/README.md#geometry-calibration-and-fabrication) for original figures and print evidence. |
 | Build or flash fails | Confirm [CMake, toolchain and CubeIDE setup](#stm32-build-and-verification), target power, SWD, and the new ELF path in both Main and Startup. |
 
+On Windows, if a deeply nested build repeatedly regenerates the Ninja manifest, configure with `cmake --preset motionscribe-v4-mechanical-roll -B <short-build-directory>` and build with `cmake --build <short-build-directory> --target motionscribe_hover`.
+
 See the [old-to-new path map](path-migration.md) when updating an existing checkout or IDE workspace.
