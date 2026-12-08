@@ -23,3 +23,13 @@
 
 # Python bytecode caches
 __pycache__/
+
+# Local build and workstation state
+[Bb]uild/
+.venv/
+.venv_sys/
+.pytest_cache/
+.DS_Store
+Thumbs.db
+/.vscode/
+*.log

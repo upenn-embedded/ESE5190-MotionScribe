@@ -4,7 +4,7 @@
     {
       "type": "stlinkgdbtarget",
       "request": "launch",
-      "name": "Debug MotionScribe V4 mechanical roll (PWM off by default)",
+      "name": "Debug MotionScribe V4 mechanical roll (PWM enabled)",
       "cwd": "${workspaceFolder}/STM32F411RE_BareMetal",
       "deviceName": "STM32F411RET6",
       "deviceCore": "Cortex-M4",

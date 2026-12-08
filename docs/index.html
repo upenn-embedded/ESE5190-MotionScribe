@@ -473,7 +473,7 @@
         </div>
         <ol class="evidence-sequence" aria-label="How the team verified the system">
           <li><strong>Simulation</strong><p>Analytic and PyBullet models helped the team explore reach, path timing and paper-plane offsets. Early fixed-wrist simulations isolated how a shoulder-height mismatch could move the modeled tip below the virtual sheet.</p></li>
-          <li><strong>Software and bench</strong><p>C software-in-the-loop substituted a host clock, B1 input and PWM capture for MCU I/O. The final configuration’s host record covers all nine presets and 19,658 abort-return starts. An <a href="#trajectory">archived STM32 capture</a> and the bench timing record checked different layers on hardware.</p></li>
+          <li><strong>Software and bench</strong><p>C software-in-the-loop substituted a host clock, B1 input and PWM capture for MCU I/O. The final configuration’s host record covers all nine presets and 19,725 abort-return starts. An <a href="#trajectory">archived STM32 capture</a> and the bench timing record checked different layers on hardware.</p></li>
           <li><strong>Physical demonstration</strong><p>The integrated prototype drew on paper on December 4. Controlled measurements of drawing accuracy, repeatability, pen clearance and loaded servo timing remain open. <a href="#demo">Final demonstration ↓</a></p></li>
         </ol>
         <div class="evidence-grid">
@@ -489,7 +489,7 @@
         <div class="model-strip" id="motion-regression">
           <div><p class="eyebrow">Host regression · MIT preset</p><strong>0.280 <small>mm</small></strong><span>Maximum modeled drawing error</span></div>
           <p>The host generated 1,830 frames for MIT. The model compares the target path with the tip position inferred from PWM commands. Physical drawing error and repeatability await measurement.</p>
-          <a class="text-link" href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/c3c49c617e23c0c8191301ae53d695e0c7009003/FangDong/STM32F411RE_BareMetal/Note.md">Firmware test record <span aria-hidden="true">↗</span></a>
+          <a class="text-link" href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/FangDong/STM32F411RE_BareMetal/Note.md">Firmware test record <span aria-hidden="true">↗</span></a>
         </div>
         <div class="requirements">
           <h3 id="srs-title">Software requirements <span>SRS</span></h3>
@@ -584,12 +584,13 @@
       <div class="section-head"><p class="eyebrow">Project documentation</p><h2 id="documents-title">Reports and source.</h2></div>
       <ul>
         <li><a href="./documents/MotionScribe_Final_Demo.pdf">Final Report <span>PDF ↗</span></a></li>
+        <li><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/tree/main/coursework">Course archive <span>GitHub ↗</span></a></li>
         <li><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/README.md">Repository README <span>GitHub ↗</span></a></li>
         <li><a href="./documents/proposal.html">Project Proposal <span>HTML ↗</span></a></li>
         <li><a href="./documents/Sprint1_Final.pdf">Sprint Review 1 <span>PDF ↗</span></a></li>
         <li><a href="./documents/Sprint2_Final.pdf">Sprint Review 2 <span>PDF ↗</span></a></li>
         <li><a href="./documents/MotionScribe_README_MVP_Final.pdf">MVP Report <span>PDF ↗</span></a></li>
-        <li><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/Public/MotionScribe_README_Final_Demo.md">Final Report source <span>Markdown ↗</span></a></li>
+        <li><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/coursework/MotionScribe_README_Final_Demo.md">Final Report source <span>Markdown ↗</span></a></li>
         <li><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe">Project source code <span>GitHub ↗</span></a></li>
       </ul>
     </section>
