@@ -25,7 +25,7 @@
   <meta name="twitter:image" content="https://upenn-embedded.github.io/ESE5190-MotionScribe/assets/motionscribe-social.jpg">
   <meta name="twitter:image:alt" content="MotionScribe, Creativity in motion. Concept visualization of a robot drawing a fern, credited to Team 08 — Infinity.">
   <link rel="icon" href="./ink-mark.svg?v=lifted-ink" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=product-demo-1">
+  <link rel="stylesheet" href="./styles.css?v=product-demo-2">
   <script src="./site.js?v=product-demo-1" defer></script>
 </head>
 <body>
@@ -35,7 +35,7 @@
       <a class="brand" href="#top"><img src="./ink-mark.svg?v=lifted-ink" alt="" width="27" height="27"> MotionScribe</a>
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" hidden>Menu <span aria-hidden="true">+</span></button>
       <nav id="site-nav" aria-label="Main navigation">
-        <a href="#experience">Experience</a><a href="#design">Engineering</a><a href="#verification">Validation</a><a href="#team">Team</a><a href="#documents">Documents</a>
+        <a href="#experience">Experience</a><a href="#design">Engineering</a><a href="#verification">Validation</a><a href="#final-video">Demo</a><a href="#team">Team</a><a href="#documents">Documents</a>
       </nav>
       <a class="source-nav" href="https://github.com/upenn-embedded/ESE5190-MotionScribe">GitHub <span aria-hidden="true">↗</span></a>
     </div>
@@ -147,28 +147,6 @@
           <li><svg viewBox="0 0 100 90" aria-hidden="true"><path d="M11 18h78v58H11zM17 70h66"/><use href="#ink-curve" class="stroke-ink" transform="translate(12 8) scale(.8)"/></svg><h3>Mark</h3><p>The robot moves a real pen across the page.</p></li>
         </ol>
         <div class="stroke-controls"><p>Web illustration of the workflow</p><button type="button" class="button secondary" aria-controls="stroke-demo" data-replay-stroke hidden>Replay the stroke <span aria-hidden="true">↻</span></button></div>
-      </div>
-    </section>
-
-    <section class="section demo-section" id="demo" aria-labelledby="demo-title">
-      <div class="wrap demo-wrap">
-        <div class="section-head split-head">
-          <div><p class="eyebrow">Final demonstration</p><h2 id="demo-title">See MotionScribe in action.</h2></div>
-          <p>From digital sketches to real ink — experience the working prototype.</p>
-        </div>
-        <!-- Set the source to a relative MP4, a YouTube embed URL, or a Google Drive /preview URL.
-             Set the poster to a 1920 × 1080 image, preferably a still from the final video intro. -->
-        <div class="video-slot" id="final-video" data-video-src="" data-video-poster="">
-          <div class="video-cover">
-            <img class="video-poster" alt="" loading="lazy" hidden>
-            <div class="video-brand">
-              <img src="./ink-mark.svg?v=lifted-ink" width="52" height="52" alt="" loading="lazy">
-              <span>MotionScribe</span>
-              <h3>Final demonstration video — Coming soon.</h3>
-              <button class="button secondary" type="button" data-load-video hidden>Load demonstration video</button>
-            </div>
-          </div>
-        </div>
       </div>
     </section>
 
@@ -538,11 +516,7 @@
             </tbody>
           </table>
         </div>
-        <figure class="demo-paper demo-evidence" id="drawing-evidence">
-          <a class="zoom" href="./assets/paper-detail.jpg"><img src="./assets/paper-detail.jpg" width="554" height="458" alt="Close-up of the pen and the actual I-heart-EE handwriting trace on paper" loading="lazy"></a>
-          <figcaption><span>Physical output</span><span>Detail from the handwriting demonstration photo</span></figcaption>
-        </figure>
-        <aside class="measurement-note"><h3>Limits of the physical evidence</h3><p>The team has a final drawing photo, touchscreen observations and a limited bench timing record. The full installed-channel PWM tolerances, input latency, rail stability, pen-up clearance and five-run physical repeatability still require controlled measurements.</p></aside>
+        <aside class="measurement-note" id="drawing-evidence"><h3>Limits of the physical evidence</h3><p>The team has a final drawing photo, touchscreen observations and a limited bench timing record. The full installed-channel PWM tolerances, input latency, rail stability, pen-up clearance and five-run physical repeatability still require controlled measurements.</p></aside>
       </div>
     </section>
 
@@ -558,6 +532,29 @@
       <div class="reflection">
         <div><p class="eyebrow">Conclusion &amp; reflection</p><h2>Calibration is part of motion design.</h2></div>
         <div><p>The most important milestone was joining the touchscreen, communication link, planner and arm into one working device. The Pi–STM32 split let the team test job delivery, stroke geometry and actuation independently. Moving to the V4.0 arm forced a new model and new pen approach and lift motions.</p><p>For the next revision, we would calibrate pulse width against joint angle and establish the paper plane earlier. Five identical line-and-square drawings, scanned and compared with the target, would quantify error and repeatability. Joint or pen-tip feedback and tighter mechanical components would address play and servo tolerances.</p></div>
+      </div>
+    </section>
+
+    <section class="section demo-section" id="demo" aria-labelledby="demo-title">
+      <div class="wrap demo-wrap">
+        <div class="section-head split-head">
+          <div><p class="eyebrow">Final demonstration</p><h2 id="demo-title">See MotionScribe in action.</h2></div>
+          <p>From digital imagination to real ink. Watch the working prototype in action.</p>
+        </div>
+        <!-- Set the source to a relative MP4, a YouTube embed URL, or a Google Drive /preview URL.
+             Set the poster to a 1920 × 1080 image, preferably a still from the final video intro. -->
+        <div class="video-slot" id="final-video" data-video-src="https://drive.google.com/file/d/1pr331Fegfl4WxxYpgO53VG3bhnjaFLOQ/preview" data-video-poster="">
+          <div class="video-cover">
+            <img class="video-poster" alt="" loading="lazy" hidden>
+            <div class="video-brand">
+              <img src="./ink-mark.svg?v=lifted-ink" width="52" height="52" alt="" loading="lazy">
+              <span>MotionScribe</span>
+              <h3>Final demonstration video</h3>
+              <button class="button secondary" type="button" data-load-video hidden>Load demonstration video</button>
+            </div>
+          </div>
+        </div>
+        <p class="demo-fallback">3 min 03 sec · <a href="https://drive.google.com/file/d/1pr331Fegfl4WxxYpgO53VG3bhnjaFLOQ/view?usp=drive_link" target="_blank" rel="noopener">Open video in Google Drive</a></p>
       </div>
     </section>
 
