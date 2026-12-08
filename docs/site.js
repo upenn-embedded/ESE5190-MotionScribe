@@ -52,7 +52,9 @@ if (typeof lightbox.showModal === "function") {
   lightbox.addEventListener("click", (event) => {
     if (event.target === lightbox) lightbox.close();
   });
-  lightbox.addEventListener("close", () => enlarged.removeAttribute("src"));
+  lightbox.addEventListener("close", () => {
+    if (!lightbox.open) enlarged.removeAttribute("src");
+  });
 }
 
 const strokeDemo = document.querySelector("[data-stroke-demo]");
