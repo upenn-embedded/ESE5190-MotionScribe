@@ -21,4 +21,9 @@
 #define MOTIONSCRIBE_LANDING_MAX_PWM_STEP_US 1U
 #define MOTIONSCRIBE_MAX_PWM_STEP_US 2U
 
+/* Additional ticks after reaching the first target on the paper plane. */
+#ifndef MOTIONSCRIBE_EXTRA_LANDING_FRAMES
+#define MOTIONSCRIBE_EXTRA_LANDING_FRAMES 0U
+#endif
+
 #endif

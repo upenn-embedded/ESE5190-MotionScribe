@@ -453,9 +453,153 @@ static int audit_production_plans(void)
     return contacts == 9U && plans == 9U && accepted == plans ? 0 : 1;
 }
 
+static Tip captured_targets[REPLAY_FRAME_LIMIT];
+
+static void capture_target(unsigned frame, Tip target)
+{
+    captured_targets[frame] = target;
+}
+
+static int dump_fidelity(void)
+{
+    static const StrokeRecord letter[] = {{80,60,0}, {80,160,0}, {160,160,0}};
+    static const StrokeRecord square[] = {{60,60,0}, {160,60,0}, {160,160,0},
+                                         {60,160,0}, {60,60,0}};
+    V4PathModel model;
+    if (v4_path_model_init(&model) != MOTION_OK) return 1;
+
+    puts("case,stage,stroke,frame,x,y,z,s1,s2,s3,s4,j1,j2,j3,j4,tilt");
+    static const char *names[] = {"MIT", "L", "Square", "HAPPY", "ANGRY", "THINKING",
+                                  "NANO", "HARDWARE", "ROBOT", "UPENN", "YALE"};
+    static const uint8_t ids[] = {PRESET_MIT, 0U, 0U, PRESET_HAPPY, PRESET_ANGRY,
+                                 PRESET_THINKING, PRESET_NANO, PRESET_HARDWARE,
+                                 PRESET_ROBOT, PRESET_UPENN, PRESET_YALE};
+    for (unsigned test = 0U; test < sizeof ids / sizeof ids[0]; ++test) {
+
+        const PresetData *preset = NULL;
+        const StrokeRecord *records = test == 1U ? letter : square;
+        const unsigned n = test == 1U ? 3U : 5U;
+        const uint8_t id = ids[test];
+        if (id != 0U && !preset_get(id, &preset)) return 1;
+        float pixels_x[384], pixels_y[384];
+        unsigned stroke_ids[384];
+        const unsigned source_count = preset ? preset->total : n;
+        if (source_count > 384U) return 1;
+        float lo_x = INFINITY, lo_y = INFINITY, hi_x = -INFINITY, hi_y = -INFINITY;
+        unsigned group = 0U;
+        for (unsigned i = 0U; i < source_count; ++i) {
+            if (preset && i == preset->offset[group + 1U]) ++group;
+            stroke_ids[i] = group;
+            pixels_x[i] = preset ? preset->points[i].x / 64.0f : records[i].x;
+            pixels_y[i] = preset ? preset->points[i].y / 64.0f : records[i].y;
+            lo_x = fminf(lo_x, pixels_x[i]); hi_x = fmaxf(hi_x, pixels_x[i]);
+            lo_y = fminf(lo_y, pixels_y[i]); hi_y = fmaxf(hi_y, pixels_y[i]);
+        }
+        unsigned frames, strokes;
+        hover_trace_draw_target = capture_target;
+        hover_trace_frames = trace_frames;
+        memset(frame_phase, 255, sizeof frame_phase);
+        const clock_t began = clock();
+        const MotionStatus status = hover_plan(preset ? NULL : records, preset ? 0U : n,
+                                               preset, id, writing, REPLAY_FRAME_LIMIT,
+                                               &frames, &strokes);
+        hover_trace_draw_target = NULL;
+        hover_trace_frames = NULL;
+        if (status != MOTION_OK) {
+            fprintf(stderr, "%s failed, motion=%u\n", names[test], (unsigned)status);
+            return 1;
+        }
+        fprintf(stderr, "%s frames=%u strokes=%u host_ms=%.2f\n", names[test], frames, strokes,
+                1000.0 * (double)(clock() - began) / CLOCKS_PER_SEC);
+        for (unsigned i = 0U; i < source_count; ++i) {
+            const float x = model.surface.writing_x_mm -
+                (pixels_y[i] - 0.5f * (lo_y + hi_y)) * V4_WRITING_MM_PER_PIXEL;
+            const float y = (pixels_x[i] - 0.5f * (lo_x + hi_x)) * V4_WRITING_MM_PER_PIXEL;
+            printf("%s,A,%u,%u,%.6f,%.6f,%.6f,,,,,,,,,\n", names[test],
+                   stroke_ids[i], i, x, y, model.surface.draw_z_mm);
+        }
+        unsigned segment = 0U;
+        for (unsigned i = 1U; i < frames; ++i) {
+            if (frame_phase[i] != DRAW) continue;
+            if (frame_phase[i - 1U] != DRAW) ++segment;
+            const Tip target = captured_targets[i];
+            const Tip tcp = v4_path_tip(&model, writing[i]);
+            printf("%s,B,%u,%u,%.6f,%.6f,%.6f,,,,,,,,,\n", names[test],
+                   segment - 1U, i, target.x, target.y, target.z);
+            float q[SERVO_AXES], sensitivity[SERVO_AXES];
+            v4_path_angles(&model, writing[i], q);
+            for (unsigned axis = 0U; axis < SERVO_AXES; ++axis) {
+                ServoFrame next;
+                memcpy(next, writing[i], sizeof next);
+                ++next[axis];
+                sensitivity[axis] = tip_distance(v4_path_tip(&model, next), tcp);
+            }
+            printf("%s,C,%u,%u,%.6f,%.6f,%.6f,%u,%u,%u,%u,%.6f,%.6f,%.6f,%.6f,%.6f\n",
+                   names[test], segment - 1U, i, tcp.x, tcp.y, tcp.z,
+                   writing[i][0], writing[i][1], writing[i][2], writing[i][3],
+                   sensitivity[0], sensitivity[1], sensitivity[2], sensitivity[3],
+                   v4_pen_tilt(q) * 57.29577951f);
+        }
+        if (segment != strokes) return 1;
+    }
+    return 0;
+}
+static const StrokeRecord handwriting[] = {
+    {40, 40, 0}, {65, 45, 0}, {80, 47, 0},
+    {100, 65, 1}, {120, 67, 1}, {140, 70, 1},
+};
+
+static void dump_replay_trace(const char *name, const V4PathModel *model, unsigned frames)
+{
+    for (unsigned i = 0U; i < frames; ++i) {
+        const Tip tip = v4_path_tip(model, writing[i]);
+        printf("%s,%u,%.3f,%u,%.6f,%.6f,%.6f,%u,%u,%u,%u\n",
+               name, i, i * (SERVO_PERIOD_US * 1.0e-6),
+               frame_phase[i], tip.x, tip.y, tip.z,
+               writing[i][0], writing[i][1], writing[i][2], writing[i][3]);
+    }
+}
+
+static int dump_transitions(void)
+{
+    const PresetData *mit;
+    V4PathModel model;
+    if (!preset_get(PRESET_MIT, &mit) || v4_path_model_init(&model) != MOTION_OK) return 1;
+
+    puts("case,frame,time_s,phase,x,y,z,s1,s2,s3,s4");
+    for (unsigned preset = 0U; preset < 2U; ++preset) {
+        unsigned frames, strokes;
+        memset(frame_phase, HOVER_TRACE_HOME, sizeof frame_phase);
+        hover_trace_frames = trace_frames;
+        const MotionStatus status = hover_plan(preset ? NULL : handwriting,
+            preset ? 0U : sizeof handwriting / sizeof handwriting[0],
+            preset ? mit : NULL, preset ? PRESET_MIT : 0U,
+            writing, REPLAY_FRAME_LIMIT, &frames, &strokes);
+        hover_trace_frames = NULL;
+        if (status != MOTION_OK || strokes != (preset ? mit->count : 2U)) return 1;
+        dump_replay_trace(preset ? "MIT" : "Handwriting", &model, frames);
+        if (!preset) {
+            unsigned first = 1U;
+            while (first < frames && frame_phase[first] != DRAW) ++first;
+            unsigned end = first;
+            while (end < frames && frame_phase[end] == DRAW) ++end;
+            if (first == end) return 1;
+            ServoFrame current;
+            memcpy(current, writing[first + (end - first) / 2U], sizeof current);
+            if (hover_return_plan(current, writing, REPLAY_FRAME_LIMIT, &frames) != MOTION_OK) return 1;
+            memset(frame_phase, HOVER_TRACE_HOME, frames);
+            dump_replay_trace("B1 return", &model, frames);
+        }
+    }
+    return 0;
+}
+
+
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IONBF, 0U);
+    if (argc == 2 && strcmp(argv[1], "--fidelity") == 0) return dump_fidelity();
+    if (argc == 2 && strcmp(argv[1], "--transition-trace") == 0) return dump_transitions();
     if (argc == 2 && strcmp(argv[1], "--production-audit") == 0) {
         return audit_production_plans();
     }
@@ -477,10 +621,6 @@ int main(int argc, char **argv)
     }
 #endif
 
-    static const StrokeRecord handwriting[] = {
-        {40, 40, 0}, {65, 45, 0}, {80, 47, 0},
-        {100, 65, 1}, {120, 67, 1}, {140, 70, 1},
-    };
     const size_t record_count = sizeof handwriting / sizeof handwriting[0];
     unsigned handwriting_frames, handwriting_strokes;
     assert(hover_plan(handwriting, record_count, NULL, 0U, writing, 2U,

@@ -211,6 +211,10 @@ static MotionStatus append_frames(Replay *replay, const ServoFrame target,
     return MOTION_OK;
 }
 
+#ifdef MOTIONSCRIBE_HOST_PHASE_TRACE
+void (*hover_trace_draw_target)(unsigned frame, Tip target);
+#endif
+
 static MotionStatus append_draw_frame(Replay *replay, Tip target, const ServoFrame max_step,
                                       float roll_weight)
 {
@@ -234,6 +238,11 @@ static MotionStatus append_draw_frame(Replay *replay, Tip target, const ServoFra
     if (replay->frames != NULL) {
         memcpy(replay->frames[replay->count], pulse, sizeof pulse);
     }
+#ifdef MOTIONSCRIBE_HOST_PHASE_TRACE
+    if (hover_trace_draw_target != NULL) {
+        hover_trace_draw_target(replay->count, target);
+    }
+#endif
     ++replay->count;
     memcpy(replay->pulse, pulse, sizeof pulse);
     replay->tip = target;
@@ -703,7 +712,9 @@ static MotionStatus build_replay(ServoFrame *frames, unsigned capacity, unsigned
         last_phase = phase;
         if (status == MOTION_OK && point_stops(&points[i])) {
             if (phase == LOWER || phase == LIFT) {
-                status = settle_tip(&replay, 2U);
+                const bool landed = phase == LOWER && target.z == surface->draw_z_mm;
+                status = settle_tip(&replay, 2U +
+                    (landed ? MOTIONSCRIBE_EXTRA_LANDING_FRAMES : 0U));
             }
         }
         TRACE_FRAMES(phase_start, replay.count, phase);

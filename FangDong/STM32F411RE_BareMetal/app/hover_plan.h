@@ -15,6 +15,7 @@ typedef struct {
 #ifdef MOTIONSCRIBE_HOST_PHASE_TRACE
 enum { HOVER_TRACE_HOME = LIFT + 1 };
 extern void (*hover_trace_frames)(unsigned first, unsigned end, unsigned phase);
+extern void (*hover_trace_draw_target)(unsigned frame, Tip target);
 #endif
 extern volatile HoverPulseLocation g_hover_pulse_location;
 MotionStatus hover_home_frame(ServoFrame frame);
