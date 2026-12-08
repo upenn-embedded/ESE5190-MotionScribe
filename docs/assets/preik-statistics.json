@@ -1,0 +1,59 @@
+{
+  "generation": 1,
+  "source": "handwriting",
+  "preset_id": null,
+  "original_count": 101,
+  "pre_ik_count": 293,
+  "starting_tip_mm": [
+    128.22000122070312,
+    4.300000190734863,
+    99.0
+  ],
+  "stroke_metrics": [
+    {
+      "stroke_id": 0,
+      "original_count": 34,
+      "contact_count": 73,
+      "start_error_mm": 6.752713201266263e-06,
+      "end_error_mm": 4.989469755086811e-06,
+      "original_vertices_to_contact_polyline_max_mm": 7.297399283290474e-06,
+      "contact_vertices_to_original_polyline_max_mm": 0.04624396674234903
+    },
+    {
+      "stroke_id": 1,
+      "original_count": 38,
+      "contact_count": 79,
+      "start_error_mm": 3.748004923726708e-06,
+      "end_error_mm": 4.367877059958859e-06,
+      "original_vertices_to_contact_polyline_max_mm": 6.408136929262169e-06,
+      "contact_vertices_to_original_polyline_max_mm": 0.07321081316560228
+    },
+    {
+      "stroke_id": 2,
+      "original_count": 8,
+      "contact_count": 20,
+      "start_error_mm": 6.252675323464555e-06,
+      "end_error_mm": 3.819467311494439e-07,
+      "original_vertices_to_contact_polyline_max_mm": 6.252675323464555e-06,
+      "contact_vertices_to_original_polyline_max_mm": 0.03835756773111957
+    },
+    {
+      "stroke_id": 3,
+      "original_count": 17,
+      "contact_count": 31,
+      "start_error_mm": 4.971832221955917e-07,
+      "end_error_mm": 2.630065503923246e-06,
+      "original_vertices_to_contact_polyline_max_mm": 6.284375948668803e-06,
+      "contact_vertices_to_original_polyline_max_mm": 0.055295581441444655
+    },
+    {
+      "stroke_id": 4,
+      "original_count": 4,
+      "contact_count": 9,
+      "start_error_mm": 7.459355938330728e-06,
+      "end_error_mm": 1.3680288566439768e-06,
+      "original_vertices_to_contact_polyline_max_mm": 1.3680288566439768e-06,
+      "contact_vertices_to_original_polyline_max_mm": 0.00946701318025589
+    }
+  ]
+}

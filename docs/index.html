@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An interactive creative robotics project designed and engineered by Team 08 — Infinity at the University of Pennsylvania.">
+  <meta name="author" content="Fangdong Yuan, Haoyu Shi, Ray Lin">
+  <meta name="theme-color" content="#f5f6f1">
+  <title>MotionScribe — Creativity in Motion</title>
+  <link rel="canonical" href="https://upenn-embedded.github.io/ESE5190-MotionScribe/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MotionScribe">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://upenn-embedded.github.io/ESE5190-MotionScribe/">
+  <meta property="og:title" content="MotionScribe — Creativity in Motion">
+  <meta property="og:description" content="An interactive creative robotics project designed and engineered by Team 08 — Infinity at the University of Pennsylvania.">
+  <meta property="og:image" content="https://upenn-embedded.github.io/ESE5190-MotionScribe/assets/motionscribe-social.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="MotionScribe, Creativity in motion. Concept visualization of a robot drawing a fern, credited to Team 08 — Infinity.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MotionScribe — Creativity in Motion">
+  <meta name="twitter:description" content="An interactive creative robotics project designed and engineered by Team 08 — Infinity at the University of Pennsylvania.">
+  <meta name="twitter:image" content="https://upenn-embedded.github.io/ESE5190-MotionScribe/assets/motionscribe-social.jpg">
+  <meta name="twitter:image:alt" content="MotionScribe, Creativity in motion. Concept visualization of a robot drawing a fern, credited to Team 08 — Infinity.">
+  <link rel="icon" href="./ink-mark.svg?v=lifted-ink" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=product-demo-2">
+  <script src="./site.js?v=product-demo-2" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top"><img src="./ink-mark.svg?v=lifted-ink" alt="" width="27" height="27"> MotionScribe</a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" hidden>Menu <span aria-hidden="true">+</span></button>
+      <nav id="site-nav" aria-label="Main navigation">
+        <a href="#experience">Experience</a><a href="#design">Engineering</a><a href="#verification">Validation</a><a href="#final-video">Demo</a><a href="#team">Team</a><a href="#documents">Documents</a>
+      </nav>
+      <a class="source-nav" href="https://github.com/upenn-embedded/ESE5190-MotionScribe">GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero art-hero" id="top" aria-labelledby="title">
+      <div class="wrap art-layout">
+        <div class="art-copy">
+          <h1 id="title">Creativity<br><em>in motion.</em></h1>
+          <p class="art-deck">An interactive drawing robot that brings human imagination to paper.</p>
+          <div class="actions">
+            <a class="button primary" href="#experience">Meet the prototype <span aria-hidden="true">↓</span></a>
+            <a class="text-link" href="#design">Explore the engineering <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <figure class="art-image">
+          <img src="./assets/hero-concept.jpg" srcset="./assets/hero-concept-small.jpg 800w, ./assets/hero-concept.jpg 1536w" sizes="(max-width: 760px) 100vw, 65vw" width="1536" height="1024" alt="Concept illustration of a forest-green robot guiding a pen over a botanical drawing on paper" fetchpriority="high">
+          <figcaption>Concept visualization</figcaption>
+        </figure>
+      </div>
+      <div class="wrap project-signature">
+        <p>University of Pennsylvania <span>ESE 5190 Smart Devices · Fall 2026</span></p>
+        <p><a href="#team">Team 08 — Infinity</a> <span>Fangdong Yuan · Haoyu Shi · Ray Lin</span></p>
+      </div>
+    </section>
+
+
+    <section class="creative-vision" aria-labelledby="vision-title">
+      <div class="wrap vision-spread">
+        <div class="vision-title">
+          
+          <h2 id="vision-title">Play. Create.<br><em>Discover.</em></h2>
+          <svg viewBox="0 12 96 72" aria-hidden="true"><path d="M69 23C78 19 87 24 87 33 87 44 70 51 53 49 36 47 23 43 14 52 4 62 13 78 25 75 38 72 42 57 48 47 54 37 60 28 69 23Z"/></svg>
+        </div>
+        <div class="vision-uses">
+          <p>We imagine MotionScribe as a hands-on way to explore how artistic choices become mechanical ones.</p>
+          <dl>
+            <div><dt>Creative play</dt><dd>Try a new shape and see how it lands on the page.</dd></div>
+            <div><dt>STEAM exploration</dt><dd>Connect a finger gesture with the path, timing and joint motion it sets in motion.</dd></div>
+            <div><dt>Personal expression</dt><dd>Explore what a handwritten note or a small sketch can become in ink.</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap creative-modes" id="experience" aria-labelledby="experience-title">
+      <div class="section-head split-head">
+        <div><p class="eyebrow">The working prototype</p><h2 id="experience-title">Meet MotionScribe.</h2></div>
+        <p>A standalone tabletop system pairs a touchscreen with a four-axis arm to draw on paper.</p>
+      </div>
+      <div class="system-spread">
+        <figure class="photo-figure system-figure">
+          <a class="zoom photo-surface" href="./assets/prototype.jpg" aria-label="Enlarge the complete MotionScribe prototype photograph">
+            <img src="./assets/prototype.jpg" srcset="./assets/prototype-mobile.jpg 850w, ./assets/prototype.jpg 1448w" sizes="(max-width: 760px) 100vw, 54vw" width="1448" height="1086" alt="Complete MotionScribe prototype with the touchscreen, control board, and orange four-axis arm." loading="lazy">
+          </a>
+          <figcaption>Complete MotionScribe prototype <span>Tap or click to enlarge</span></figcaption>
+        </figure>
+        <div class="system-copy">
+          <h3>Everything on one table.</h3>
+          <p>The touchscreen takes the drawing. The STM32 commands the arm. A real pen puts the result on paper.</p>
+          <a class="text-link" href="#touch-to-ink">Follow a drawing <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+      <div class="section-head split-head touch-heading" id="touch-to-ink">
+        <h3>From touch to ink.</h3>
+        <p>Follow the drawing from the Start button to the tip of the pen.</p>
+      </div>
+      <div class="touch-spread">
+        <figure class="photo-figure touch-figure">
+          <a class="zoom photo-surface" href="./assets/touch-to-ink.webp" aria-label="Enlarge the touchscreen-to-paper photograph">
+            <img src="./assets/touch-to-ink.webp" width="1447" height="1087" alt="A finger taps Start on the MotionScribe touchscreen beside the orange arm drawing the same I-heart-EE sketch on paper." loading="lazy">
+            <span class="photo-pin" style="--x: 36.5%; --y: 46%" aria-hidden="true">1</span>
+            <span class="photo-pin" style="--x: 32%; --y: 33%" aria-hidden="true">2</span>
+            <span class="photo-pin" style="--x: 65%; --y: 60%" aria-hidden="true">3</span>
+          </a>
+          <figcaption>MotionScribe in handwriting mode <span>Tap or click to enlarge</span></figcaption>
+        </figure>
+        <ol class="photo-notes touch-notes">
+          <li><span class="photo-index" aria-hidden="true">1</span><div><h3>Touch input</h3><p>Sketch with a fingertip and tap <strong>Start</strong> to send the drawing.</p></div></li>
+          <li><span class="photo-index" aria-hidden="true">2</span><div><h3>Embedded execution</h3><p>The Raspberry Pi sends the strokes to the STM32, which plans the path and drives the servos.</p></div></li>
+          <li><span class="photo-index" aria-hidden="true">3</span><div><h3>Physical output</h3><p>The arm guides a real pen across the sheet, lifting it between strokes.</p></div></li>
+        </ol>
+      </div>
+
+      <div class="prototype-followup">
+        <div>
+          <h3>Start with a pattern.</h3>
+          <p>Choose from nine built-in designs. Presets and freehand sketches run through the same standalone drawing system.</p>
+        </div>
+        <figure>
+          <a class="zoom" href="./assets/preset-preview.png"><img src="./assets/preset-preview.png" alt="Preview sheet of the nine patterns stored on MotionScribe" loading="lazy"></a>
+        </figure>
+      </div>
+    </section>
+
+
+
+    <section class="section wrap stroke-section" id="stroke" aria-labelledby="stroke-title">
+      <div class="section-head split-head">
+        <div><h2 id="stroke-title">The journey of a stroke.</h2></div>
+        <p>Imagine it. Draw it. Bring it to life. Follow one line from your finger to the pen.</p>
+      </div>
+      <div class="stroke-demo" id="stroke-demo" data-stroke-demo>
+        <svg class="stroke-defs" aria-hidden="true"><defs><path id="ink-curve" pathLength="1" d="M69 23C78 19 87 24 87 33 87 44 70 51 53 49 36 47 23 43 14 52 4 62 13 78 25 75 38 72 42 57 48 47 54 37 60 28 69 23Z"/></defs></svg>
+        <ol>
+          <li><svg viewBox="0 0 100 90" aria-hidden="true"><rect x="4" y="17" width="92" height="58" rx="7"/><use href="#ink-curve" class="stroke-ink" transform="translate(12 8) scale(.8)"/></svg><h3>Sketch</h3><p>The touchscreen captures the line and its breaks.</p></li>
+          <li><svg viewBox="0 0 100 90" aria-hidden="true"><path d="M7 24h86M7 49h86M7 74h86M21 18v62M50 18v62M79 18v62"/><use href="#ink-curve" class="stroke-ink stroke-dots" transform="translate(12 8) scale(.8)"/></svg><h3>Plan</h3><p>The planner fits the path and marks where the pen should lift.</p></li>
+          <li><svg viewBox="0 0 100 90" aria-hidden="true"><path d="m8 69 25-38 33 12 24-25m-11 46H52"/><circle cx="33" cy="31" r="4"/><circle cx="66" cy="43" r="4"/><use href="#ink-curve" class="stroke-ink" transform="translate(34 30) scale(.58)"/></svg><h3>Move</h3><p>Inverse kinematics translates pen positions into joint movements.</p></li>
+          <li><svg viewBox="0 0 100 90" aria-hidden="true"><path d="M11 18h78v58H11zM17 70h66"/><use href="#ink-curve" class="stroke-ink" transform="translate(12 8) scale(.8)"/></svg><h3>Mark</h3><p>The robot moves a real pen across the page.</p></li>
+        </ol>
+        <div class="stroke-controls"><p>Web illustration of the workflow</p><button type="button" class="button secondary" aria-controls="stroke-demo" data-replay-stroke hidden>Replay the stroke <span aria-hidden="true">↻</span></button></div>
+      </div>
+    </section>
+
+    <section class="section dark" id="design" aria-labelledby="design-title">
+      <div class="wrap">
+        <div class="section-head split-head">
+          <div><p class="eyebrow">Engineering</p><h2 id="design-title">Behind every line.</h2></div>
+          <p>Both touchscreen modes share one pipeline. The STM32 shapes the path, solves the joint angles and drives the servos.</p>
+        </div>
+        <p class="technical-specs">7″ touchscreen <span>·</span> 9 built-in presets <span>·</span> 4 active motion axes <span>·</span> Standalone Pi + STM32</p>
+        <figure class="architecture">
+          <svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <symbol id="icon-screen" viewBox="0 0 32 32"><rect x="4" y="5" width="24" height="17" rx="2"/><path d="M12 27h8m-4-5v5m-6-11 4-4 3 3 5-5"/></symbol>
+            <symbol id="icon-pi" viewBox="0 0 32 32"><rect x="4" y="6" width="24" height="20" rx="3"/><rect x="10" y="11" width="10" height="10" rx="1"/><path d="M24 11v10M11 3v3m6-3v3m6-3v3M11 26v3m6-3v3m6-3v3"/></symbol>
+            <symbol id="icon-mcu" viewBox="0 0 32 32"><rect x="7" y="7" width="18" height="18" rx="2"/><path d="M11 7V3m5 4V3m5 4V3M11 29v-4m5 4v-4m5 4v-4M7 11H3m4 5H3m4 5H3m26-10h-4m4 5h-4m4 5h-4M11 17h3l2-4 2 6 2-3h2"/></symbol>
+            <symbol id="icon-arm" viewBox="0 0 32 32"><path d="M4 27h23M9 27v-6l6-9 7 2 4 6-3 2-4-5-3-1-4 6v5M14 13l-2-4 3-4 4 2-2 6m10 8 2 4"/></symbol>
+          </svg>
+          <ol class="signal-flow" aria-label="Hardware data path">
+            <li class="hardware-node"><svg aria-hidden="true"><use href="#icon-screen"/></svg><strong>7″ touchscreen</strong><span>Draw, select, preview</span></li>
+            <li class="signal"><span>Touch events</span><b aria-hidden="true"></b></li>
+            <li class="hardware-node"><svg aria-hidden="true"><use href="#icon-pi"/></svg><strong>Raspberry Pi 4B</strong><span>Capture strokes and package jobs</span></li>
+            <li class="signal exchange"><span>I²C · 0x42<br><span class="inline-separator"> · </span>Jobs + status</span><b aria-hidden="true"></b></li>
+            <li class="hardware-node mcu"><svg aria-hidden="true"><use href="#icon-mcu"/></svg><strong>NUCLEO-F411RE</strong><span>Validate, plan and replay</span></li>
+            <li class="signal"><span>TIM2 / TIM3<br><span class="inline-separator"> · </span>4 PWM channels</span><b aria-hidden="true"></b></li>
+            <li class="hardware-node"><svg aria-hidden="true"><use href="#icon-arm"/></svg><strong>Adeept V4.0 arm</strong><span>Compliant pen holder → paper</span></li>
+          </ol>
+          <figcaption><span><strong>Control</strong> · B1 requests Home or cancellation at the STM32.</span><span><strong>Power</strong> · External servo supply and common signal ground.</span></figcaption>
+        </figure>
+        <div class="pipeline">
+          <h3>From a stroke to a servo frame</h3>
+          <ol aria-label="Motion planning stages">
+            <li><details><summary>Capture</summary><p>The Pi sends stroke records from the touchscreen or an ID for one of the nine presets.</p></details></li>
+            <li><details><summary>Fit the path</summary><p>The microcontroller resolves the input into separate strokes and maps the geometry into paper coordinates. <a href="#trajectory">Explore the trace ↓</a></p></details></li>
+            <li><details><summary>Time the motion</summary><p>The planner sequences lifted travel, pen descent, drawing and lift. It sets timing from speed and acceleration limits.</p></details></li>
+            <li><details><summary>Solve the joints</summary><p>Inverse kinematics turns each timed XYZ target into a feasible joint pose. <a href="#kinematics">Compare the joint strategies ↓</a></p></details></li>
+            <li><details><summary>Replay</summary><p>A timer-driven state machine publishes the PWM commands. <a href="#execution">See the motion engine ↓</a></p></details></li>
+          </ol>
+          <p class="architecture-note">The Proposal placed touch, planning and FreeRTOS scheduling on the STM32. The final split gives the Pi the display and Linux touch stack, and leaves packet validation, planning and deterministic servo replay on the bare-metal STM32. The I²C boundary makes interaction and motion independently testable.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap engineering" id="mechanics" aria-label="Core algorithms and motion execution">
+      <article class="engineering-story story-trajectory" id="trajectory">
+        <div class="story-copy">
+          <p class="eyebrow">01 / Trajectory processing</p>
+          <h3>Keep the character of the sketch.</h3>
+          <p>A quick gesture leaves uneven samples. MotionScribe keeps intentional corners and breaks, then fills in the motion the robot needs between points.</p>
+          <ol class="story-steps">
+            <li><strong>Capture each stroke.</strong> Linux <code>evdev</code> supplies touch events. The Pi tracks contact boundaries and preserves short jobs. Above the 384-point upload budget, it removes duplicates and allocates arc-length samples per stroke.</li>
+            <li><strong>Refine the geometry.</strong> The STM32 subdivides centripetal Catmull–Rom segments using spacing and chord-error bounds. It keeps input knots and stop markers, using straight segments where a curve would distort the path.</li>
+            <li><strong>Map and time it.</strong> The final configuration centers the path in the writing area and uses a uniform scale for both input modes. Forward and backward velocity lookahead enforces acceleration and speed limits before sampling at the servo clock.</li>
+          </ol>
+          <a class="text-link" href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/7760674fc3a4ceb524f68e0ce46f33820c9fb640/Ray/Adaptive_Resampling/Core/Src/path_planner.c">Adaptive resampler source ↗</a>
+        </div>
+        <figure class="tech-figure trace-figure">
+          <div class="figure-header"><strong>One sketch, five strokes</strong><span>Archived STM32 capture</span></div>
+          <fieldset class="trace-controls">
+            <legend class="sr-only">Select handwriting data layers</legend>
+            <label><input type="radio" name="trace-layer" value="overlay" checked> Overlay</label>
+            <label><input type="radio" name="trace-layer" value="input"> Input</label>
+            <label><input type="radio" name="trace-layer" value="planned"> Planned</label>
+          </fieldset>
+          <svg class="trace-svg" viewBox="0 0 595 342" role="img" aria-labelledby="trace-caption trace-description">
+          <title id="trace-caption">Raw samples and STM32 planned strokes</title>
+          <desc id="trace-description">Five handwriting strokes in paper coordinates. Brown points are the captured input after matching its coordinate frame. Green lines are the planned pen-down strokes. Pen-up travel is omitted.</desc>
+          <g class="plot-grid">
+          <path d="M43 36V276"/>
+          <text x="43" y="305">125</text>
+          <path d="M106.5 36V276"/>
+          <text x="106.5" y="305">130</text>
+          <path d="M170 36V276"/>
+          <text x="170" y="305">135</text>
+          <path d="M233.5 36V276"/>
+          <text x="233.5" y="305">140</text>
+          <path d="M297 36V276"/>
+          <text x="297" y="305">145</text>
+          <path d="M360.5 36V276"/>
+          <text x="360.5" y="305">150</text>
+          <path d="M424 36V276"/>
+          <text x="424" y="305">155</text>
+          <path d="M487.5 36V276"/>
+          <text x="487.5" y="305">160</text>
+          <path d="M551 36V276"/>
+          <text x="551" y="305">165</text>
+          <path d="M43 266.29999999999995H551"/>
+          <text x="20" y="270.29999999999995">0</text>
+          <path d="M43 202.79999999999998H551"/>
+          <text x="20" y="206.79999999999998">5</text>
+          <path d="M43 139.3H551"/>
+          <text x="20" y="143.3">10</text>
+          <path d="M43 75.8H551"/>
+          <text x="20" y="79.8">15</text>
+          </g>
+          <g id="trace-planned" class="trace-planned">
+          <polyline points="107.01,125.33 108.79,129.14 110.14,134.80 111.60,142.84 113.20,151.97 115.01,160.89 117.44,170.87 120.19,181.33 123.02,191.73 125.68,201.53 127.83,209.36 129.97,216.95 131.96,224.12 133.68,230.74 135.50,239.61 137.23,247.25 140.79,256.14 142.57,257.41 145.24,261.22 147.90,258.68 149.24,249.15 150.57,239.63 151.90,230.11 153.24,220.58 154.14,212.23 154.88,204.09 155.69,195.95 156.79,187.56 158.44,177.50 160.39,166.89 162.54,156.77 164.79,148.19 167.73,140.01 171.02,132.95 175.02,125.96 179.02,118.98 179.91,116.44 179.91,117.71 179.91,120.25 181.24,126.92 182.57,133.59 183.91,140.25 185.24,146.92 186.66,154.80 188.08,162.99 189.41,171.09 190.57,178.67 191.81,189.66 193.24,200.26 196.19,212.55 199.46,224.39 201.89,232.92 203.91,240.90 204.85,248.39 205.69,254.87 207.46,259.95 208.35,259.95 209.24,258.68 211.02,246.61 212.80,234.55 213.98,224.99 215.16,214.50 216.50,203.88 218.13,193.91 219.98,185.79 222.10,177.93 224.25,170.44 226.13,163.43 228.45,152.98 230.58,144.38 233.25,138.03 234.14,136.76 235.02,135.49"/>
+          <polyline points="298.14,155.81 293.70,152.00 286.59,152.63 279.47,153.27 272.36,153.90 265.25,154.54 261.16,161.24 257.25,168.51 254.91,174.15 252.62,180.43 249.25,192.64 248.10,200.67 248.36,207.88 250.28,213.12 252.80,218.04 257.62,219.21 260.05,219.59 262.58,219.31 271.03,212.32 279.47,205.34 283.92,195.81 288.36,186.29 291.70,175.49 295.03,164.70 298.37,153.90 301.70,143.11 302.59,139.30 301.70,144.38 300.14,150.73 298.59,157.08 297.03,163.43 295.48,169.78 293.92,178.99 292.36,188.20 290.81,197.40 289.25,206.61 289.25,218.04 294.59,223.12 299.92,228.20 306.59,224.39 313.26,220.58 317.26,211.69 321.26,202.80 325.26,197.08 329.26,191.37 333.26,185.66 337.26,179.94 343.04,171.69 348.82,163.43 353.04,157.72 357.26,152.00 361.48,146.29 365.71,140.57 371.93,138.03 372.82,136.76 363.04,143.11 355.04,152.64 347.04,162.16 342.15,169.15 337.26,176.13 336.37,177.40 337.26,183.75 341.70,188.83 347.36,192.59 353.26,196.45 356.75,199.55 359.48,202.80 361.27,205.92 362.15,209.15 361.79,212.07 360.37,215.50 356.83,221.98 351.49,230.41 345.48,239.01 339.93,245.98 332.83,252.93 326.59,257.41 322.15,258.68 322.15,254.87"/>
+          <polyline points="438.60,99.93 435.92,106.11 433.22,112.17 430.55,118.46 427.94,125.33 424.64,135.33 421.38,146.31 418.29,157.60 415.49,168.51 413.10,178.61 410.88,188.85 408.97,198.44 407.49,206.61 406.24,214.28 405.71,220.58 406.60,228.20 417.27,229.47 427.94,230.74 435.49,225.66 443.05,220.58"/>
+          <polyline points="463.50,177.40 470.71,177.58 477.72,177.40 489.28,174.86 491.34,170.09 492.83,164.70 491.94,158.35 491.06,152.00 490.17,145.65 489.28,139.30 479.50,136.76 472.36,143.03 466.16,149.46 463.01,155.06 460.83,160.89 459.27,167.17 458.16,173.59 457.09,179.70 456.39,186.29 456.57,197.79 457.27,209.15 458.16,220.58 460.83,229.47 468.03,228.13 475.05,226.93 486.61,225.66 497.05,223.79 502.45,222.42 507.06,220.58 512.30,216.40 516.84,211.69"/>
+          <polyline points="397.71,131.68 407.24,132.39 417.27,132.95 424.28,133.07 431.82,133.06 439.42,132.99 446.61,132.95 457.91,132.95 468.83,132.95"/>
+          </g>
+          <g id="trace-raw" class="trace-raw">
+          <polyline points="107.01,125.33 108.79,129.14 115.01,160.89 125.68,201.53 133.68,230.74 137.23,247.25 140.79,256.14 142.57,257.41 145.23,261.22 147.90,258.68 153.24,220.58 156.79,187.56 164.79,148.19 171.02,132.95 179.02,118.98 179.91,116.44 179.91,117.71 179.91,120.25 185.24,146.92 190.57,178.67 193.24,200.26 199.46,224.39 203.91,240.90 205.69,254.87 207.46,259.95 208.35,259.95 209.24,258.68 212.80,234.55 218.13,193.91 226.13,163.43 230.58,144.38 233.25,138.03 234.13,136.76 235.02,135.49"/>
+          <polyline points="298.14,155.81 293.70,152.00 265.25,154.54 257.25,168.51 249.25,192.64 248.36,207.88 252.80,218.04 262.58,219.31 279.47,205.34 288.36,186.29 301.70,143.11 302.59,139.30 301.70,144.38 295.48,169.78 289.25,206.61 289.25,218.04 299.92,228.20 313.26,220.58 321.26,202.80 337.26,179.94 348.82,163.43 365.71,140.57 371.93,138.03 372.82,136.76 363.04,143.11 347.04,162.16 337.26,176.13 336.37,177.40 337.26,183.75 341.70,188.83 353.26,196.45 359.48,202.80 362.15,209.15 360.37,215.50 339.93,245.98 326.59,257.41 322.15,258.68 322.15,254.87"/>
+          <polyline points="438.60,99.93 427.94,125.33 415.49,168.51 407.49,206.61 405.71,220.58 406.60,228.20 427.94,230.74 443.05,220.58"/>
+          <polyline points="463.50,177.40 477.72,177.40 489.28,174.86 492.83,164.70 489.28,139.30 479.50,136.76 466.16,149.46 460.83,160.89 458.16,173.59 456.38,186.29 457.27,209.15 458.16,220.58 460.83,229.47 475.05,226.93 486.61,225.66 507.06,220.58 516.84,211.69"/>
+          <polyline points="397.71,131.68 417.27,132.95 446.61,132.95 468.83,132.95"/>
+          <circle cx="107.01" cy="125.33" r="2.55"/>
+          <circle cx="108.79" cy="129.14" r="2.55"/>
+          <circle cx="115.01" cy="160.89" r="2.55"/>
+          <circle cx="125.68" cy="201.53" r="2.55"/>
+          <circle cx="133.68" cy="230.74" r="2.55"/>
+          <circle cx="137.23" cy="247.25" r="2.55"/>
+          <circle cx="140.79" cy="256.14" r="2.55"/>
+          <circle cx="142.57" cy="257.41" r="2.55"/>
+          <circle cx="145.23" cy="261.22" r="2.55"/>
+          <circle cx="147.90" cy="258.68" r="2.55"/>
+          <circle cx="153.24" cy="220.58" r="2.55"/>
+          <circle cx="156.79" cy="187.56" r="2.55"/>
+          <circle cx="164.79" cy="148.19" r="2.55"/>
+          <circle cx="171.02" cy="132.95" r="2.55"/>
+          <circle cx="179.02" cy="118.98" r="2.55"/>
+          <circle cx="179.91" cy="116.44" r="2.55"/>
+          <circle cx="179.91" cy="117.71" r="2.55"/>
+          <circle cx="179.91" cy="120.25" r="2.55"/>
+          <circle cx="185.24" cy="146.92" r="2.55"/>
+          <circle cx="190.57" cy="178.67" r="2.55"/>
+          <circle cx="193.24" cy="200.26" r="2.55"/>
+          <circle cx="199.46" cy="224.39" r="2.55"/>
+          <circle cx="203.91" cy="240.90" r="2.55"/>
+          <circle cx="205.69" cy="254.87" r="2.55"/>
+          <circle cx="207.46" cy="259.95" r="2.55"/>
+          <circle cx="208.35" cy="259.95" r="2.55"/>
+          <circle cx="209.24" cy="258.68" r="2.55"/>
+          <circle cx="212.80" cy="234.55" r="2.55"/>
+          <circle cx="218.13" cy="193.91" r="2.55"/>
+          <circle cx="226.13" cy="163.43" r="2.55"/>
+          <circle cx="230.58" cy="144.38" r="2.55"/>
+          <circle cx="233.25" cy="138.03" r="2.55"/>
+          <circle cx="234.13" cy="136.76" r="2.55"/>
+          <circle cx="235.02" cy="135.49" r="2.55"/>
+          <circle cx="298.14" cy="155.81" r="2.55"/>
+          <circle cx="293.70" cy="152.00" r="2.55"/>
+          <circle cx="265.25" cy="154.54" r="2.55"/>
+          <circle cx="257.25" cy="168.51" r="2.55"/>
+          <circle cx="249.25" cy="192.64" r="2.55"/>
+          <circle cx="248.36" cy="207.88" r="2.55"/>
+          <circle cx="252.80" cy="218.04" r="2.55"/>
+          <circle cx="262.58" cy="219.31" r="2.55"/>
+          <circle cx="279.47" cy="205.34" r="2.55"/>
+          <circle cx="288.36" cy="186.29" r="2.55"/>
+          <circle cx="301.70" cy="143.11" r="2.55"/>
+          <circle cx="302.59" cy="139.30" r="2.55"/>
+          <circle cx="301.70" cy="144.38" r="2.55"/>
+          <circle cx="295.48" cy="169.78" r="2.55"/>
+          <circle cx="289.25" cy="206.61" r="2.55"/>
+          <circle cx="289.25" cy="218.04" r="2.55"/>
+          <circle cx="299.92" cy="228.20" r="2.55"/>
+          <circle cx="313.26" cy="220.58" r="2.55"/>
+          <circle cx="321.26" cy="202.80" r="2.55"/>
+          <circle cx="337.26" cy="179.94" r="2.55"/>
+          <circle cx="348.82" cy="163.43" r="2.55"/>
+          <circle cx="365.71" cy="140.57" r="2.55"/>
+          <circle cx="371.93" cy="138.03" r="2.55"/>
+          <circle cx="372.82" cy="136.76" r="2.55"/>
+          <circle cx="363.04" cy="143.11" r="2.55"/>
+          <circle cx="347.04" cy="162.16" r="2.55"/>
+          <circle cx="337.26" cy="176.13" r="2.55"/>
+          <circle cx="336.37" cy="177.40" r="2.55"/>
+          <circle cx="337.26" cy="183.75" r="2.55"/>
+          <circle cx="341.70" cy="188.83" r="2.55"/>
+          <circle cx="353.26" cy="196.45" r="2.55"/>
+          <circle cx="359.48" cy="202.80" r="2.55"/>
+          <circle cx="362.15" cy="209.15" r="2.55"/>
+          <circle cx="360.37" cy="215.50" r="2.55"/>
+          <circle cx="339.93" cy="245.98" r="2.55"/>
+          <circle cx="326.59" cy="257.41" r="2.55"/>
+          <circle cx="322.15" cy="258.68" r="2.55"/>
+          <circle cx="322.15" cy="254.87" r="2.55"/>
+          <circle cx="438.60" cy="99.93" r="2.55"/>
+          <circle cx="427.94" cy="125.33" r="2.55"/>
+          <circle cx="415.49" cy="168.51" r="2.55"/>
+          <circle cx="407.49" cy="206.61" r="2.55"/>
+          <circle cx="405.71" cy="220.58" r="2.55"/>
+          <circle cx="406.60" cy="228.20" r="2.55"/>
+          <circle cx="427.94" cy="230.74" r="2.55"/>
+          <circle cx="443.05" cy="220.58" r="2.55"/>
+          <circle cx="463.50" cy="177.40" r="2.55"/>
+          <circle cx="477.72" cy="177.40" r="2.55"/>
+          <circle cx="489.28" cy="174.86" r="2.55"/>
+          <circle cx="492.83" cy="164.70" r="2.55"/>
+          <circle cx="489.28" cy="139.30" r="2.55"/>
+          <circle cx="479.50" cy="136.76" r="2.55"/>
+          <circle cx="466.16" cy="149.46" r="2.55"/>
+          <circle cx="460.83" cy="160.89" r="2.55"/>
+          <circle cx="458.16" cy="173.59" r="2.55"/>
+          <circle cx="456.38" cy="186.29" r="2.55"/>
+          <circle cx="457.27" cy="209.15" r="2.55"/>
+          <circle cx="458.16" cy="220.58" r="2.55"/>
+          <circle cx="460.83" cy="229.47" r="2.55"/>
+          <circle cx="475.05" cy="226.93" r="2.55"/>
+          <circle cx="486.61" cy="225.66" r="2.55"/>
+          <circle cx="507.06" cy="220.58" r="2.55"/>
+          <circle cx="516.84" cy="211.69" r="2.55"/>
+          <circle cx="397.71" cy="131.68" r="2.55"/>
+          <circle cx="417.27" cy="132.95" r="2.55"/>
+          <circle cx="446.61" cy="132.95" r="2.55"/>
+          <circle cx="468.83" cy="132.95" r="2.55"/>
+          </g>
+          <text class="plot-axis plot-y" x="15" y="28">Y (mm)</text>
+          <text class="plot-axis" x="298" y="333">Robot X on paper (mm)</text>
+          </svg>
+          <div class="trace-legend" aria-hidden="true"><span class="sample-raw">Touch samples</span><span class="sample-planned">Planned pen-down path</span></div>
+          <figcaption>101 input points became 293 pre-IK nodes. The chart shows the 212 pen-down nodes and omits lifts and transfers. The archived inputs are mapped into the captured paper coordinates. <a href="./assets/preik-overlay.png">Original overlay</a> · <a href="./assets/preik-statistics.json">Capture statistics</a> · <a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/tree/c3c49c617e23c0c8191301ae53d695e0c7009003/Public/MVP_Demo/preik_handwriting_result">Source CSVs</a></figcaption>
+        </figure>
+      </article>
+
+      <article class="engineering-story story-kinematics" id="kinematics">
+        <div class="story-copy">
+          <p class="eyebrow">02 / Four-axis inverse kinematics</p>
+          <h3>Move the pen. Share the work.</h3>
+          <p>A drawing gives the robot a pen-tip target in three dimensions. The same target can admit several poses. Letting the wrist roll gives the arm another way to move sideways without swinging the base as far.</p>
+          <ol class="story-steps">
+            <li><strong>Model the real arm.</strong> Use measured linkage dimensions and a tabletop coordinate frame. Forward kinematics predicts the tool tip from base yaw, shoulder pitch, elbow pitch and wrist roll.</li>
+            <li><strong>Look for a usable pose.</strong> Try bounded wrist-roll candidates around the previous pose, including one that aims to hold base yaw. Solve the other three joints analytically for each candidate.</li>
+            <li><strong>Check the commands.</strong> Enforce reachability, joint travel, pulse-step and pen-tilt limits. Rank feasible poses using movement from the previous command and check modeled tip error after pulse quantization.</li>
+          </ol>
+          <details class="tech-detail">
+            <summary>Geometry and trade-offs</summary>
+            <p>Wrist roll changes both lateral offset and pen tilt. If the wrist rolls by <var>ρ</var>, the nominal 73 mm pen contributes <var>73 sin ρ</var> mm laterally before base yaw. The shoulder and elbow solve for reach and height. Tilt and continuity constraints keep the firmware from simply maximizing wrist motion.</p>
+            <p>The solver starts from the previous command. Its calibrated Home pose gives the replay state machine a defined starting point. The arm has no external joint-position feedback.</p>
+            <p><a class="inline-zoom zoom" href="./assets/v4-arm-geometry.svg" data-alt="V4 linkage lengths, S1 through S4 joint locations and the coordinate frame at the tabletop">View the V4 geometry drawing</a> · <a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/c3c49c617e23c0c8191301ae53d695e0c7009003/FangDong/STM32F411RE_BareMetal/ARM_MODEL.md">Arm model</a> · <a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/c3c49c617e23c0c8191301ae53d695e0c7009003/FangDong/STM32F411RE_BareMetal/app/v4_coordination.c">Pose selection source</a></p>
+          </details>
+          <a class="text-link" href="#motion-regression">See the final motion regression ↓</a>
+        </div>
+        <figure class="tech-figure ik-figure">
+          <div class="figure-header"><strong>Two ways to reach a point</strong><span>Illustrative model example</span></div>
+          <fieldset class="trace-controls">
+            <legend class="sr-only">Choose a modeled joint configuration</legend>
+            <label><input type="radio" name="ik-mode" value="fixed" checked> Fixed wrist</label>
+            <label><input type="radio" name="ik-mode" value="roll"> Coordinated wrist</label>
+          </fieldset>
+          <svg class="ik-svg" viewBox="0 0 534 274" role="img" aria-labelledby="ik-title ik-desc">
+            <title id="ik-title">Schematic plan view of base yaw versus wrist roll</title>
+            <desc id="ik-desc">Both poses reach the same target. With a fixed wrist the arm yaws toward the target. With wrist roll the arm can keep its base aligned and offset the pen tip sideways.</desc>
+            <defs><pattern id="joint-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#d8e1d6" stroke-width="1"/></pattern></defs>
+            <rect x="16" y="10" width="502" height="246" rx="4" fill="url(#joint-grid)"/>
+            <path class="ik-axis" d="M54 172h414M121 211V56"/>
+            <text x="469" y="165">X</text><text x="127" y="58">Y</text>
+            <circle class="ik-anchor" cx="121" cy="172" r="25"/>
+            <g class="ik-fixed">
+              <path class="ik-link" d="M121 172 259 145 355 126"/><path class="ik-tool" d="M355 126 425 112"/>
+              <circle class="ik-joint" cx="259" cy="145" r="8"/><circle class="ik-joint" cx="355" cy="126" r="10"/>
+              <path class="ik-cue" d="M176 172 Q176 164 174 161"/><text x="153" y="201">Base yaw</text>
+            </g>
+            <g class="ik-roll">
+              <path class="ik-link" d="M121 172H355"/><path class="ik-tool" d="M355 172 425 112"/><path class="ik-axis" d="M355 172H425V112"/>
+              <circle class="ik-joint" cx="259" cy="172" r="8"/><circle class="ik-joint" cx="355" cy="172" r="10"/>
+              <path class="ik-cue" d="M435 169Q456 147 435 122"/><text x="345" y="214">Wrist roll offset</text>
+            </g>
+            <circle class="ik-target" cx="425" cy="112" r="7"/><text x="374" y="86">Same pen tip</text>
+          </svg>
+          <div class="ik-readout">
+            <p class="ik-fixed"><span><b>6.1°</b> S1 base yaw</span><span><b>0°</b> S4 wrist roll</span></p>
+            <p class="ik-roll"><span><b>0°</b> S1 base yaw</span><span><b>10°</b> S4 wrist roll</span></p>
+          </div>
+          <figcaption>In this top-view example, both poses reach a tip target at X&nbsp;=&nbsp;118&nbsp;mm and Y&nbsp;≈&nbsp;12.7&nbsp;mm. A 10° roll gives the 73 mm pen that lateral offset while the base stays aligned. Angles in the drawing are exaggerated. The values are geometric calculations for one target.</figcaption>
+        </figure>
+      </article>
+
+      <article class="engineering-story story-execution" id="execution">
+        <div class="story-copy">
+          <p class="eyebrow">03 / STM32 motion control</p>
+          <h3>A fixed clock for a changing path.</h3>
+          <p>The Raspberry Pi sends stroke records or a preset ID over I²C. The STM32 checks CRC-16, packet sequence and chunk offsets, then uses explicit upload, planning and replay states. A complete, validated plan enters a bounded frame buffer.</p>
+          <p>Register-level C maps joint angles to calibrated pulse widths. TIM2 and TIM3 produce four synchronized PWM channels with a nominal 20 ms frame. The first B1 press commands Home. During a draw, B1 discards pending frames and plans a lift and return from the last commanded pose.</p>
+          <a class="text-link" href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/c3c49c617e23c0c8191301ae53d695e0c7009003/FangDong/STM32F411RE_BareMetal/app/replay.c">Replay state machine ↗</a>
+        </div>
+        <div class="execution-ladder">
+          <dl>
+            <div><dt>Pen up</dt><dd>Travel above the paper to the next stroke.</dd></div>
+            <div><dt>Lower</dt><dd>Approach the writing plane with a bounded step.</dd></div>
+            <div><dt>Draw</dt><dd>Replay the timed path and stop at marked corners.</dd></div>
+            <div><dt>Lift</dt><dd>Clear the sheet before the next transit or return.</dd></div>
+          </dl>
+        </div>
+      </article>
+
+      <article class="engineering-story story-mechanical" id="mechanical-design" aria-labelledby="mechanical-title">
+        <div class="story-copy mechanical-intro">
+          <p class="eyebrow">04 / Mechanical design</p>
+          <h3 id="mechanical-title">Give the pen room to yield.</h3>
+          <p>Drawing depends on how the pen meets the page. The arm controls lift and descent, while a guided holder lets the pen move slightly along its own axis.</p>
+        </div>
+        <figure class="photo-figure arm-figure">
+          <a class="zoom photo-surface" href="./assets/arm-portrait.webp" aria-label="Enlarge the robotic arm photograph">
+            <img src="./assets/arm-portrait.webp" width="1086" height="1448" alt="Close-up of the orange Adeept V4.0 arm with its white pen holder, articulated linkages, exposed servo motors and tabletop base." loading="lazy">
+            <span class="photo-pin" style="--x: 39%; --y: 13%" aria-hidden="true">1</span>
+            <span class="photo-pin" style="--x: 33%; --y: 52%" aria-hidden="true">2</span>
+            <span class="photo-pin" style="--x: 62%; --y: 86%" aria-hidden="true">3</span>
+          </a>
+          <figcaption>Adeept V4.0 prototype arm <span>Tap or click to enlarge</span></figcaption>
+        </figure>
+        <div class="story-copy mechanical-detail">
+          <ol class="photo-notes arm-notes">
+            <li><span class="photo-index" aria-hidden="true">1</span><div><h4>Passive compliant pen holder</h4><p>A 3D-printed telescoping guide supports the pen laterally. Spring travel accommodates small variations in paper height.</p></div></li>
+            <li><span class="photo-index" aria-hidden="true">2</span><div><h4>Servo-driven joints</h4><p>The linkages position the tip as base yaw, shoulder, elbow and wrist roll work together. <a href="#kinematics">Explore the four-axis model</a>.</p></div></li>
+            <li><span class="photo-index" aria-hidden="true">3</span><div><h4>Tabletop assembly</h4><p>The base supports the articulated arm beside the sheet and touchscreen.</p></div></li>
+          </ol>
+          <p>Moving from the proposed V5.0 arm to the delivered V4.0 forced a new linkage model, pulse-to-angle calibration and lift approach. Physical fit, usable travel and contact consistency still depend on the assembled arm, pen length and paper height.</p>
+          <div class="mechanical-links">
+            <a class="text-link zoom" href="./assets/pen-mount-concept.png" data-alt="Proposal cross-section of the guided pen carriage and passive compliance element">Pen-holder cross-section ↗</a>
+            <a class="text-link" href="./documents/MotionScribe_README_MVP_Final.pdf">Build and integration notes ↗</a>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="section verification" id="verification" aria-labelledby="verification-title">
+      <div class="wrap">
+        <div class="section-head split-head">
+          <div><p class="eyebrow">Validation</p><h2 id="verification-title">Engineered, tested, refined.</h2></div>
+          <p>A model can check geometry. Firmware tests can check commands. Paper is where the complete system meets the real world.</p>
+        </div>
+        <ol class="evidence-sequence" aria-label="How the team verified the system">
+          <li><strong>Simulation</strong><p>Analytic and PyBullet models helped the team explore reach, path timing and paper-plane offsets. Early fixed-wrist simulations isolated how a shoulder-height mismatch could move the modeled tip below the virtual sheet.</p></li>
+          <li><strong>Software and bench</strong><p>C software-in-the-loop substituted a host clock, B1 input and PWM capture for MCU I/O. The final configuration’s host record covers all nine presets and 19,658 abort-return starts. An <a href="#trajectory">archived STM32 capture</a> and the bench timing record checked different layers on hardware.</p></li>
+          <li><strong>Physical demonstration</strong><p>The integrated prototype drew on paper on December 4. Controlled measurements of drawing accuracy, repeatability, pen clearance and loaded servo timing remain open. <a href="#demo">Final demonstration ↓</a></p></li>
+        </ol>
+        <div class="evidence-grid">
+          <figure class="evidence-figure">
+            <a class="zoom" href="./assets/early-square-fk.svg"><img src="./assets/early-square-fk.svg" width="980" height="490" alt="Early 20 mm analytic forward-kinematics square comparison showing a top view and modeled tool-center height over time" loading="lazy"></a>
+            <figcaption><strong>Early simulation · fixed wrist</strong><span>Model of a 20 mm square. Replaying the same commands against different calibration assumptions exposed possible height errors before bench testing. This is an earlier model.</span></figcaption>
+          </figure>
+          <figure class="evidence-figure">
+            <a class="zoom" href="./assets/pwm-s3-annotated.png"><img src="./assets/pwm-s3-annotated.png" width="1080" height="418" alt="Schematic annotated with a measured S3 PWM period of 19.73 milliseconds and an expected pulse width" loading="lazy"></a>
+            <figcaption><strong>Bench measurement · S3 / D5</strong><span>The annotated bench record gives a 19.73 ms period. The diagram marks the expected pulse width. Loaded timing and width tolerance for all four channels remain open.</span></figcaption>
+          </figure>
+        </div>
+        <div class="model-strip" id="motion-regression">
+          <div><p class="eyebrow">Host regression · MIT preset</p><strong>0.280 <small>mm</small></strong><span>Maximum modeled drawing error</span></div>
+          <p>The host generated 1,830 frames for MIT. The model compares the target path with the tip position inferred from PWM commands. Physical drawing error and repeatability await measurement.</p>
+          <a class="text-link" href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/c3c49c617e23c0c8191301ae53d695e0c7009003/FangDong/STM32F411RE_BareMetal/Note.md">Firmware test record <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="requirements">
+          <h3 id="srs-title">Software requirements <span>SRS</span></h3>
+          <table aria-labelledby="srs-title">
+            <thead><tr><th scope="col">ID</th><th scope="col">Requirement and final scope</th><th scope="col">Method, evidence and result</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">SRS-01</th><td>Run touchscreen and preset jobs through one standalone pipeline.</td><td><span class="result physical">Core workflow demonstrated</span><p>The Pi and STM32 processed one handwriting job and six presets at MVP. The arm drew on paper at Demo Day. A recording of both modes on the same build with the development PC disconnected is pending.</p><a href="./documents/MotionScribe_README_MVP_Final.pdf">MVP integration logs</a> · <a href="#drawing-evidence">Physical demonstration</a></td></tr>
+              <tr><th scope="row">SRS-02</th><td>Preserve stroke boundaries and generate pen-up travel.</td><td><span class="result tested">Verified for tested paths</span><p>A two-stroke host test checked the lift sequence. An on-board pre-IK capture retained five handwriting strokes.</p><a href="./assets/preik-overlay.png">STM32 capture</a> · <a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/FangDong/STM32F411RE_BareMetal/tests/host/trajectory_test.c">Host trajectory test</a></td></tr>
+              <tr><th scope="row">SRS-03</th><td>Respond to controls and discard unexecuted motion on cancel. The Proposal targets 100 ms to handle Start, Pause and Cancel events.</td><td><span class="result revised">Revised controls · host tested</span><p>Touchscreen Start submits the job. B1 handles physical cancel. Host replay and protocol tests covered cancellation, return and the next job. The original latency and pause checks remain open.</p><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/tree/main/FangDong/STM32F411RE_BareMetal/tests/host">Replay and protocol tests</a></td></tr>
+              <tr><th scope="row">SRS-04</th><td>Reject invalid paths before motion and show the reason on the display.</td><td><span class="result tested">Tested cases passed on host</span><p>An out-of-bounds job returned <code>OUTSIDE</code>. A capacity-limited job returned <code>FULL</code> with zero output frames. Full invalid-path coverage and end-to-end UI reporting remain open.</p><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/FangDong/STM32F411RE_BareMetal/tests/host/trajectory_test.c">Host trajectory test</a></td></tr>
+              <tr><th scope="row">SRS-05</th><td>Complete repeated drawings without buffer overrun or task failure. The Proposal calls for five consecutive trials per mode.</td><td><span class="result tested">Host regression passed</span><p>All nine presets and multi-stroke handwriting planned successfully. Host protocol cases exercised buffer limits and job reuse. Consecutive physical trials remain open.</p><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/tree/main/FangDong/STM32F411RE_BareMetal/tests/host">Host regression sources</a></td></tr>
+              <tr><th scope="row">SRS-06</th><td>Set motion timing independently of PWM frame timing. The Proposal specifies three selectable speed profiles.</td><td><span class="result revised">Revised implementation</span><p>Code review shows configured velocity limits and lookahead set motion timing while timer PWM runs at a fixed nominal 20 ms period. Three selectable profiles were not verified.</p><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/FangDong/STM32F411RE_BareMetal/app/hover_plan.c">Cartesian planner</a> · <a href="./assets/pwm-s3-annotated.png">S3 bench record</a></td></tr>
+            </tbody>
+          </table>
+          <h3 id="hrs-title">Hardware requirements <span>HRS</span></h3>
+          <table aria-labelledby="hrs-title">
+            <thead><tr><th scope="col">ID</th><th scope="col">Requirement and final scope</th><th scope="col">Method, evidence and result</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">HRS-01</th><td>Generate timed PWM on four installed axes. The provisional Proposal target is 20.0 ± 0.2 ms with pulse-width error within ±10 μs.</td><td><span class="result physical">Actuation demonstrated</span><p>A bench SG92R moved under TIM3 pulse changes and the final timer-driven arm drew on paper. The annotated S3 bench record gives 19.73 ms, below the provisional 19.80–20.20 ms range. Full tolerance testing under load remains open.</p><a href="./assets/pwm-s3-annotated.png">Annotated S3 bench measurement</a> · <a href="#drawing-evidence">Arm drawing</a></td></tr>
+              <tr><th scope="row">HRS-02</th><td>Accept physical inputs. The final interface uses the touchscreen and Nucleo B1. The Proposal targets repeated trials with two buttons and an ADC speed knob.</td><td><span class="result revised">Revised inputs · touchscreen exercised</span><p>Both modes were exercised on the physical 7-inch display. B1 Home and cancel are covered by the firmware and host tests. The original repeated-input and ADC trials remain open.</p><a href="./assets/handwriting-demo.jpg">Touchscreen evidence</a> · <a href="./documents/MotionScribe_README_MVP_Final.pdf">MVP hardware checks</a></td></tr>
+              <tr><th scope="row">HRS-03</th><td>Complete five consecutive drawings without a servo-power-induced MCU reset.</td><td><span class="result physical">Live drawing completed</span><p>The integrated controller and servo supply supported the demonstrated draw. Rail monitoring and a five-run reset log remain open.</p><a href="#drawing-evidence">Final demonstration</a></td></tr>
+              <tr><th scope="row">HRS-04</th><td>Complete five pen-up transfers without unintended connecting marks.</td><td><span class="result tested">Host phase sequence passed</span><p>Host trajectory tests checked distinct draw, lift and transfer phases. The five-transfer physical ink inspection remains open.</p><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/FangDong/STM32F411RE_BareMetal/tests/host/trajectory_test.c">Host trajectory test</a></td></tr>
+              <tr><th scope="row">HRS-05</th><td>Draw all strokes of a fixed line-and-square pattern within the calibrated area in five consecutive runs.</td><td><span class="result physical">Core drawing demonstrated</span><p>The integrated arm produced ink on paper during the final demo. The fixed-pattern repeatability trial and physical path-error measurements remain open.</p><a href="./assets/paper-detail.jpg">Physical drawing detail</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <aside class="measurement-note" id="drawing-evidence"><h3>Limits of the physical evidence</h3><p>The team has a final drawing photo, touchscreen observations and a limited bench timing record. The full installed-channel PWM tolerances, input latency, rail stability, pen-up clearance and five-run physical repeatability still require controlled measurements.</p></aside>
+      </div>
+    </section>
+
+
+    <section class="section wrap" id="evolution" aria-labelledby="evolution-title">
+      <div class="section-head"><p class="eyebrow">Project evolution</p><h2 id="evolution-title">From concept to reality.</h2></div>
+      <ol class="timeline">
+        <li><h3>Proposal</h3><p>Define two drawing modes and a compliant pen mechanism. The initial concept called for an STM32-centric FreeRTOS design and a V5.0 arm.</p></li>
+        <li><h3>Development</h3><p>Move UI to a Pi and keep planning and motion on the STM32. Adapt geometry and pen lift for the delivered V4.0 arm.</p></li>
+        <li><h3>MVP</h3><p>Exercise touchscreen modes, verify I²C job delivery and capture pre-IK paths. Verify basic actuation on a single bench servo before full arm integration.</p></li>
+        <li><h3>Final demo</h3><p>Integrate four-axis motion, timer-driven replay and the passive holder. Complete a physical drawing at Demo Day.</p></li>
+      </ol>
+      <div class="reflection">
+        <div><p class="eyebrow">Conclusion &amp; reflection</p><h2>Calibration is part of motion design.</h2></div>
+        <div><p>The most important milestone was joining the touchscreen, communication link, planner and arm into one working device. The Pi–STM32 split let the team test job delivery, stroke geometry and actuation independently. Moving to the V4.0 arm forced a new model and new pen approach and lift motions.</p><p>For the next revision, we would calibrate pulse width against joint angle and establish the paper plane earlier. Five identical line-and-square drawings, scanned and compared with the target, would quantify error and repeatability. Joint or pen-tip feedback and tighter mechanical components would address play and servo tolerances.</p></div>
+      </div>
+    </section>
+
+    <section class="section demo-section" id="demo" aria-labelledby="demo-title">
+      <div class="wrap demo-wrap">
+        <div class="section-head split-head">
+          <div><p class="eyebrow">Final demonstration</p><h2 id="demo-title">See MotionScribe in action.</h2></div>
+          <p>From digital imagination to real ink. Watch the working prototype in action.</p>
+        </div>
+        <!-- Set the source to a relative MP4, a YouTube embed URL, or a Google Drive /preview URL.
+             Set the poster to a 1920 × 1080 image, preferably a still from the final video intro. -->
+        <div class="video-slot" id="final-video" data-video-src="https://drive.google.com/file/d/1pr331Fegfl4WxxYpgO53VG3bhnjaFLOQ/preview" data-video-poster="">
+          <div class="video-cover">
+            <img class="video-poster" alt="" loading="lazy" hidden>
+            <div class="video-brand">
+              <img src="./ink-mark.svg?v=lifted-ink" width="52" height="52" alt="" loading="lazy">
+              <span>MotionScribe</span>
+              <h3>Final demonstration video</h3>
+              <button class="button secondary" type="button" data-load-video hidden>Load demonstration video</button>
+            </div>
+          </div>
+        </div>
+        <p class="demo-fallback">3 min 03 sec · <a href="https://drive.google.com/file/d/1pr331Fegfl4WxxYpgO53VG3bhnjaFLOQ/view?usp=drive_link" target="_blank" rel="noopener">Open video in Google Drive</a></p>
+      </div>
+    </section>
+
+    <section class="section team-section" id="team" aria-labelledby="team-title">
+      <div class="wrap">
+        <div class="section-head"><p class="eyebrow">Team 08 — Infinity</p><h2 id="team-title">Meet the minds behind it.</h2></div>
+        <div class="team-grid">
+          <figure class="team-photo"><a class="zoom" href="./assets/team.jpg"><img src="./assets/team.jpg" width="1550" height="1162" alt="Team 08 — Infinity with the MotionScribe prototype following Demo Day" loading="lazy"></a><figcaption>Team 08 — Infinity after the final demonstration.</figcaption></figure>
+          <div class="team-credits">
+            <article><h3>Fangdong Yuan</h3><p>V4.0 arm modeling, coordinated IK, Cartesian speed planning, servo mapping, timer PWM and replay. Led arm bring-up and developed simulation and SIL checks.</p><a class="team-contact" href="mailto:fangdong@engineering.upenn.edu" aria-label="Email Fangdong Yuan">fangdong@engineering.upenn.edu</a></article>
+            <article><h3>Haoyu Shi</h3><p>Pi touchscreen UI, touch and stroke capture, point-budget preprocessing, previews and preset authoring. Contributed to communication integration and pen-holder design.</p><a class="team-contact" href="mailto:haoy26@engineering.upenn.edu" aria-label="Email Haoyu Shi">haoy26@engineering.upenn.edu</a></article>
+            <article><h3>Ray Lin</h3><p>STM32 packet handling, adaptive resampling, corner preservation and trajectory processing. Contributed to Pi-STM32 integration and produced pre-IK validation captures.</p><a class="team-contact" href="mailto:linray@engineering.upenn.edu" aria-label="Email Ray Lin">linray@engineering.upenn.edu</a></article>
+          </div>
+        </div>
+        <p class="joint">Fangdong and Ray handled end-to-end system bring-up. Haoyu and Ray designed the compliant pen holder. All three tested and demonstrated the final system.</p>
+        <aside class="infinity-story" aria-labelledby="infinity-title">
+          <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><path d="M32 32C14 19 20 8 32 8S50 19 32 32 14 56 32 56 50 45 32 32Z"/></svg>
+          <div>
+            <h3 id="infinity-title">From eight to infinity.</h3>
+            <p>Turn our team number on its side and it becomes an infinity sign. One small turn. Endless possibilities.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section wrap documents" id="documents" aria-labelledby="documents-title">
+      <div class="section-head"><p class="eyebrow">Project documentation</p><h2 id="documents-title">Reports and source.</h2></div>
+      <ul>
+        <li><a href="./documents/MotionScribe_Final_Demo.pdf">Final Report <span>PDF ↗</span></a></li>
+        <li><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/README.md">Repository README <span>GitHub ↗</span></a></li>
+        <li><a href="./documents/proposal.html">Project Proposal <span>HTML ↗</span></a></li>
+        <li><a href="./documents/Sprint1_Final.pdf">Sprint Review 1 <span>PDF ↗</span></a></li>
+        <li><a href="./documents/Sprint2_Final.pdf">Sprint Review 2 <span>PDF ↗</span></a></li>
+        <li><a href="./documents/MotionScribe_README_MVP_Final.pdf">MVP Report <span>PDF ↗</span></a></li>
+        <li><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/Public/MotionScribe_README_Final_Demo.md">Final Report source <span>Markdown ↗</span></a></li>
+        <li><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe">Project source code <span>GitHub ↗</span></a></li>
+      </ul>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-identity">
+        <a class="brand" href="#top"><img src="./ink-mark.svg?v=lifted-ink" alt="" width="27" height="27"> MotionScribe</a>
+        <p>Interactive Creative Robotics</p>
+        <div class="footer-credit">
+          <p>© 2026 MotionScribe project website · <a href="#team">Team 08 — Infinity</a></p>
+          <p>Fangdong Yuan · Haoyu Shi · Ray Lin</p>
+          <p>A student project for ESE 5190 Smart Devices · University of Pennsylvania · Fall 2026</p>
+        </div>
+      </div>
+      <a class="back-top" href="#top">Back to top ↑</a>
+    </div>
+  </footer>
+  <dialog id="lightbox" aria-label="Enlarged project image">
+    <form method="dialog"><button type="submit" aria-label="Close enlarged image">×</button></form>
+    <img alt="">
+  </dialog>
+</body>
+</html>
