@@ -151,7 +151,7 @@ static MotionStatus check_job(bool use_mit)
 | `V4_MECHANICAL_HOME_RAD`、`V4_MEASURED_HOME_US`、`V4_HOME_FIT_TOLERANCE_US` | 0 / 17.12 / 60.55 / 0°；名义 PWM 1472/1486/1164/1450 µs，实体参数仍待核对；拟合容差 2 µs | 配置头。Home 角进入 FK，实测脉宽用于核对映射。 | 直角姿态、首次 B1、正常及中止回程。 |
 | `V4_MEASURED_REF_ANGLE_RAD`、`V4_MEASURED_REF_US`、`V4_MEASURED_SLOPE_US_PER_RAD` | 参考角 rad、脉宽 µs、斜率 µs/rad，四轴待测。联调 S4 机械零位为 1450 µs。装机 Roll 斜率仍需实测。 | 配置头。编码为 `reference_us + slope × (q − reference_angle)`。 | 测各轴方向与多个角度点，核对 Home 脉宽。 |
 | `V4_MEASURED_SAFE_*`、`V4_MEASURED_WORK_*`、`V4_MEASURED_TRANSIT_*` | 三组实测 low/high，单位 µs，当前留空；正式版使用名义窗口 | 配置头。安全窗覆盖书写和转场，转场窗覆盖书写窗与 Home。 | 单轴悬空行程、多轴净空、完整回程余量。 |
-| `V4_WRITING_MM_PER_PIXEL`、`V4_WRITING_CENTER_X_MM` | 0.124959 mm/输入像素、156 mm | 配置头。统一三倍尺寸及前后居中。 | MIT 字框以当前排版后的预设数据和公共像素比例计算，手写比例、方向和全部预设。 |
+| `V4_WRITING_MM_PER_PIXEL`、`V4_WRITING_CENTER_X_MM` | 0.124959 mm/输入像素、156 mm | 配置头。统一三倍尺寸及前后居中。 | 按当前预设点重新计算 MIT 字框，并复查手写及九种预设的比例和方向。 |
 | `V4_PAPER_Z_MM`、`V4_PEN_PRELOAD_MM`、`V4_PEN_LIFT_MM`、`V4_TRANSIT_CLEARANCE_MM` | 75 / 0 / 5 / 10 mm | 配置头。当前 `V4_DRAW_STANDOFF_MM = 0`。以 `paper_z + standoff` 为基准，分别减预压、加抬笔、加转场净空。 | 测桌面基准、抬落笔、转场及接触力。负落笔 Z 表示虚拟未压缩笔尖位置。 |
 | `V4_SPRING_STROKE_MM`、`V4_*_RADIUS_MM`、`V4_RIGID_EXTENSION_MM` | 有效弹簧行程及刚体外廓（mm），当前为待测占位 NaN | 配置头。填写后用于轴向压缩和刚体净空检查。零预压配置仍要求现场验证刚体净空。 | 确认有效弹簧行程和笔夹净空，检查抬笔及 B1 回程。 |
 | S1/S4 运动分配 | Yaw 变化代价 9.0，Roll 变化代价 8.0 | [`v4_path_solve()`](app/v4_coordination.c) 的 cost；其余项约束 Pitch 变化、Roll 偏离零位和笔倾角。 | 比较 S1 行程、反向、笔尖误差和压力。 |
