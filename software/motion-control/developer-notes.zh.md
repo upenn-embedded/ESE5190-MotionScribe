@@ -1,8 +1,10 @@
 # MotionScribe V4 开发指南
 
+[项目首页](../../README.md) · [工程构建与排障](../../docs/engineering.md) · [固件模块](README.md)
+
 ## A. 当前状态
 
-正式联调用 `motionscribe-v4-mechanical-roll`，配置为 `PHASE2_MODE=3`、PWM-on。首次 B1 发送 Home。规划成功后直接发布轨迹，书写中止时按需生成回程。正式规则下九种预设和多笔画手写均通过软件验证，实体落纸和净空仍待确认。
+正式联调用 `motionscribe-v4-mechanical-roll`，配置为 `PHASE2_MODE=3`、PWM-on。首次 B1 发送 Home。规划成功后直接发布轨迹，书写中止时按需生成回程。正式规则下九种预设和多笔画手写均通过软件验证，项目已演示实体落纸。不同装配、纸面与笔夹仍需分别确认接触和净空。
 
 ### Demo Guide
 
@@ -13,13 +15,13 @@
 | HAPPY | 874 | 17.46 s |
 | 手写 L 测试样本 | 456 | 9.1 s |
 | THINKING | 994 | 19.86 s |
-| MIT | 1,830 | 36.58 s |
+| MIT | 1,767 | 35.34 s |
 
 彩排时先确认安全起始姿态、悬空 Home 和回程，再放纸验证书写方向、落笔和中止。
 
 1. 确认镜像和已获准测试的机械起始姿态。使用 [Pi 触摸屏程序](../user-interface/motionscribe_auto_points_ui.py) 的 `--i2c` 模式。上电后先短按一次 B1，等实体 Home 稳定，再提交。
 2. 从 Emoji 选 Happy，点一次 **START**。UI 的 `PASS` 表示规划成功且已 ACK。等待实际写完、抬笔回 Home，再提交下一项。
-3. 进入手写页，短画一个 L，点 **START**。**CLEAR** 只清除屏幕草稿。UI **PAUSE** 只停本地动画。需要取消已提交任务时按实体 B1。
+3. 进入手写页，短画一个 L，点 **START**。**RESET** 清除本地画板。UI **PAUSE** 只停本地动画。需要取消已提交任务时按实体 B1。
 4. 接收或规划时按 B1 会丢弃未执行任务，旧上传随后会被拒绝。此时 UI 可能显示 transfer failed，等它退出再重新画或提交。Ready 空闲时重复按 B1 保持原姿态。运动中短按 B1 会丢弃余下轨迹、解除预压、抬笔并回 Home，回程中再按会被忽略。
 5. 如失败，先确认正确 ELF 和 PWM 状态，再区分 **I²C/规划/实体回放**。`BUSY` 时等回程及 ACK。规划报错后，可用空闲时的 B1 清除错误结果，再发一个短任务。带载静止抖动时，先测舵机接头处的 PWM 和供电。
 
@@ -33,10 +35,10 @@ flowchart TD
     B["I²C1 0x42：收发 64 字节帧，检查 CRC、序号和偏移"]
     C["motion_task：接收完整任务，预留回放缓冲区"]
     D["Ray 规划器：分笔、曲线采样与拐角标记，交出 IK 前的路径"]
-    E["hover_plan：统一缩放与坐标转换，生成间距不超过 1 mm 的路点"]
+    E["hover_plan：统一缩放与坐标转换，按 Lookahead 生成 20 ms 运动帧"]
     F["v4_coordination + v4_kinematics：选 Roll，求关节角，编码四路 PWM"]
-    G["hover_plan + motion_task：检查帧数、限位、净空和各帧的 B1 回程"]
-    H["replay：B1 回 Home 并等待稳定后，逐帧执行已通过预检的任务"]
+    G["hover_plan + motion_task：检查正常轨迹并发布，Host 单独做逐起点回程验证"]
+    H["replay：B1 回 Home，待启动条件满足后逐帧回放"]
     I["servo_pwm：同步 TIM2/TIM3，PWM 启用后驱动 S1–S4"]
     A --> B --> C --> D --> E --> F --> G --> H --> I
     H -- "书写中按 B1，取最后一条已下发的指令帧" --> J["hover_return_plan：抬笔、腕部回中、回 Home"]
@@ -65,7 +67,7 @@ Pi 的 `GET_STATUS = COMPLETED` 表示**轨迹规划完成并已发布**。执�
 | **Replay / B1** [接口](app/replay.h) · [实现](app/replay.c) | `replay_init()` 求当前 Home 帧。`replay_reserve()` 后使用 `replay_staging()`，规划成功后 `replay_publish(count)`。`replay_service()` 处理按键和帧时钟。首次 B1 下发 Home；后续 B1 可取消未开始任务，书写中则触发回程。 | 改 B1、LD2、回放或缓冲区释放时序时。 |
 | **PWM 驱动** [接口](app/servo_pwm.h) · [实现](drivers/servo_pwm.c) | `servo_pwm_init()` 配置定时器。`servo_pwm_take_frame_tick()` 在 TIM3 更新且两组计数器均处于前 4 ms 窗口时返回真。`servo_pwm_set_pose(joints, wrist_us)` 把前三轴和 S4 写入 CCR 预装载寄存器。底层信任调用方脉宽，正式运动走任务与回放入口。 | 改引脚、定时器或 PWM 时序时。 |
 | **I²C 通信** [目标端](drivers/i2c_target.c) · [Ray 依赖](cmake/ray-core.cmake) | I²C1 负责字节收发与总线恢复。`wire_request()` 校验 64 字节消息（CRC16-CCITT-FALSE），转交任务层并填充应答。`wire_tick()` 检查接收超时。 | 改总线行为时。协议字段变更需和 Pi 端一起验证。 |
-| **机械标定** [配置](app/v4_calibration_config.h) | 机械 profile 启动时读取尺寸、参考角、参考脉宽、带符号斜率和三组限位。PWM 已启用时，配置校验失败会阻止执行。 | 实测尺寸、舵机映射、安全窗、纸面或压力后。 |
+| **机械标定** [配置](app/v4_calibration_config.h) | 正式四轴构建以名义映射和工作窗启动。可填写配对的实测参考脉宽和带符号斜率，按轴替换映射；更换映射时同步填写该轴的有效安全窗。 | 实测尺寸、舵机映射、安全窗、纸面或压力后。 |
 
 ### 场景 1 · 从 XYZ 求角度和 PWM
 
@@ -140,18 +142,18 @@ static MotionStatus check_job(bool use_mit)
 
 ## D. 参数怎么改
 
-下表中“配置头”指 [`app/v4_calibration_config.h`](app/v4_calibration_config.h)，数组按 S1–S4。机械尺寸、坐标和标定参考见 [../../hardware/arm-model.md](../../hardware/arm-model.md)，当前联调值以配置头和本页为准。
+下表中“配置头”指 [`app/v4_calibration_config.h`](app/v4_calibration_config.h)，数组按 S1–S4。机械尺寸、坐标和标定参考见 [../../hardware/arm-model.md](../../hardware/arm-model.md)，正式运行值以源码配置头和 CMake preset 为准。
 
 | 参数 | 当前值和单位 | 修改位置及作用 | 修改后验证 |
 |---|---|---|---|
 | `V4_BASE_TOP_MM`、`V4_BASE_TO_S1_MM`、`V4_S1_TO_S2_MM`、`V4_SHOULDER_*_MM` | 10 / 38 / 40 mm；肩高 88 mm；前后和侧向偏移名义 0 mm | 配置头。定义肩轴及底盘基准。 | 实测桌面到肩轴，复核 Home 和全路径净空。 |
 | `V4_UPPER_ARM_MM`、`V4_FOREARM_MM`、`V4_WRIST_TO_CLAMP_MM`、`V4_PEN_LENGTH_MM` | 65 / 60 / 58 / 73 mm | 配置头。轴间、笔夹距离及未压缩笔长。 | FK/IK、实测 TCP 和悬空距离。 |
 | `V4_MECHANICAL_HOME_RAD`、`V4_MEASURED_HOME_US`、`V4_HOME_FIT_TOLERANCE_US` | 0 / 17.12 / 60.55 / 0°；名义 PWM 1472/1486/1164/1450 µs，实体参数仍待核对；拟合容差 2 µs | 配置头。Home 角进入 FK，实测脉宽用于核对映射。 | 直角姿态、首次 B1、正常及中止回程。 |
-| `V4_MEASURED_REF_ANGLE_RAD`、`V4_MEASURED_REF_US`、`V4_MEASURED_SLOPE_US_PER_RAD` | 参考角 rad、脉宽 µs、斜率 µs/rad，四轴待测。联调 S4 机械零位为 1450 µs。兼容 Roll 的实测斜率和装机 PWM 窗仍待确认。 | 配置头。编码为 `reference_us + slope × (q − reference_angle)`。 | 测各轴方向与多个角度点，核对 Home 脉宽。 |
-| `V4_MEASURED_SAFE_*`、`V4_MEASURED_WORK_*`、`V4_MEASURED_TRANSIT_*` | 三组 low/high，单位 µs，均待测 | 配置头。安全窗覆盖书写和转场，转场窗覆盖书写窗与 Home。 | 单轴悬空行程、多轴净空、完整回程余量。 |
-| `V4_WRITING_MM_PER_PIXEL`、`V4_WRITING_CENTER_X_MM` | 0.124959 mm/输入像素、156 mm | 配置头。统一三倍尺寸及前后居中。 | MIT 原始目标字框约 44.92 × 12.00 mm，手写比例、方向和全部预设。 |
-| `V4_PAPER_Z_MM`、`V4_PEN_PRELOAD_MM`、`V4_PEN_LIFT_MM`、`V4_TRANSIT_CLEARANCE_MM` | 75 / 0 / 5 / 10 mm | 配置头。`draw_z = paper_z - preload`，`hover_z = paper_z + lift`，`transit_z = paper_z + clearance`。 | 测桌面基准、抬落笔、转场及接触力。负落笔 Z 表示虚拟未压缩笔尖位置。 |
-| `V4_SPRING_STROKE_MM`、`V4_*_RADIUS_MM`、`V4_RIGID_EXTENSION_MM` | 有效弹簧行程及刚体外廓（mm），当前为待测占位 NaN | 配置头。限制轴向压缩，给连杆和笔夹做净空检查。 | 确认有效弹簧行程和笔夹净空，检查抬笔及 B1 回程。 |
+| `V4_MEASURED_REF_ANGLE_RAD`、`V4_MEASURED_REF_US`、`V4_MEASURED_SLOPE_US_PER_RAD` | 参考角 rad、脉宽 µs、斜率 µs/rad，四轴待测。联调 S4 机械零位为 1450 µs。装机 Roll 斜率仍需实测。 | 配置头。编码为 `reference_us + slope × (q − reference_angle)`。 | 测各轴方向与多个角度点，核对 Home 脉宽。 |
+| `V4_MEASURED_SAFE_*`、`V4_MEASURED_WORK_*`、`V4_MEASURED_TRANSIT_*` | 三组实测 low/high，单位 µs，当前留空；正式版使用名义窗口 | 配置头。安全窗覆盖书写和转场，转场窗覆盖书写窗与 Home。 | 单轴悬空行程、多轴净空、完整回程余量。 |
+| `V4_WRITING_MM_PER_PIXEL`、`V4_WRITING_CENTER_X_MM` | 0.124959 mm/输入像素、156 mm | 配置头。统一三倍尺寸及前后居中。 | MIT 字框以当前排版后的预设数据和公共像素比例计算，手写比例、方向和全部预设。 |
+| `V4_PAPER_Z_MM`、`V4_PEN_PRELOAD_MM`、`V4_PEN_LIFT_MM`、`V4_TRANSIT_CLEARANCE_MM` | 75 / 0 / 5 / 10 mm | 配置头。当前 `V4_DRAW_STANDOFF_MM = 0`。以 `paper_z + standoff` 为基准，分别减预压、加抬笔、加转场净空。 | 测桌面基准、抬落笔、转场及接触力。负落笔 Z 表示虚拟未压缩笔尖位置。 |
+| `V4_SPRING_STROKE_MM`、`V4_*_RADIUS_MM`、`V4_RIGID_EXTENSION_MM` | 有效弹簧行程及刚体外廓（mm），当前为待测占位 NaN | 配置头。填写后用于轴向压缩和刚体净空检查。零预压配置仍要求现场验证刚体净空。 | 确认有效弹簧行程和笔夹净空，检查抬笔及 B1 回程。 |
 | S1/S4 运动分配 | Yaw 变化代价 9.0，Roll 变化代价 8.0 | [`v4_path_solve()`](app/v4_coordination.c) 的 cost；其余项约束 Pitch 变化、Roll 偏离零位和笔倾角。 | 比较 S1 行程、反向、笔尖误差和压力。 |
 | `MOTIONSCRIBE_CONTACT_TILT_DEG`、`V4_LIFT_TILT_DEG`、`V4_TRANSIT_TILT_DEG`、`V4_WRIST_ROLL_CAP_DEG`、`V4_ROLL_SEARCH_STEP_DEG` | 25 / 30 / 35 / 12 / 3° | 配置头。依次为落笔与书写、抬笔、转场、Roll 上限，以及书写路点相对上一 Roll 的搜索步幅。 | 预设、回程、压力及 Roll 实际贡献。 |
 | 书写速度规划 | 连续 DRAW 段按弧长前后向 Lookahead；Ray `stop` 点速度为零，最大速度 8 mm/s、加速度 16 mm/s²、单轴 10°/s。 | [`hover_plan.c`](app/hover_plan.c)；参数见 [`v4_motion_profile_config.h`](app/v4_motion_profile_config.h)。每 20 ms 采 Cartesian 目标并重算四轴 IK；保留原始 Ray 路径和 2 µs 每帧保护。 | 核对 TCP 量化误差、关节速度、转角减速和 5,000 帧容量。 |
@@ -244,9 +246,9 @@ S1–S4 正式 PWM 窗口分别为 1294–1683、1309–2134、1137–1533 和 1
 
 改速后重新检查 TCP 误差、PWM 步长、5000 帧容量和逐帧中止回程。每帧距离是插值限制，实际回放还可能受关节步长限制。近纸区一直保留慢速直到达到预压目标。
 
-### PWM 启用前的实测项目
+### 现场标定与装配检查
 
-- **四轴映射与 Home**。核对当前参考姿态 (0°, 17.12°, 60.55°, 0°) 的四轴 PWM。每轴至少记录两组已知物理角和 PWM，核对方向，求带符号斜率并填参考点。S4 零位为 1450 µs，仍需核实装机斜率和可用行程；S2、S3 的外推数值留在 PWM-off 验证。
+- **四轴映射与 Home**。核对当前参考姿态 (0°, 17.12°, 60.55°, 0°) 的四轴 PWM。每轴至少记录两组已知物理角和 PWM，核对方向，求带符号斜率并填参考点。S4 零位为 1450 µs，仍需核实装机斜率和可用行程；当前正式版本使用名义映射。
 - **安全、书写和转场窗口**。装机小步测各轴两端，记录内部干涉或异常受力之前、留有余量的脉宽。按带笔的书写和抬笔姿态分别定工作窗、转场窗。转场窗须包含工作窗与 Home，两者都须在共同安全窗内。实测映射计算的 Home 与记录差值须不超过 2 µs。
 - **装配和落笔**。实测从桌面到肩轴中心的高度、肩轴相对底部坐标轴的前后及侧向偏移、纸面 Z、上臂/前臂/笔夹的外包半径和刚性下伸量，以及弹簧从自由位置到硬止点前的有效行程。确认零预压下的实际接触，Home 无预压且刚性结构有净空。
 
@@ -256,7 +258,7 @@ S1–S4 正式 PWM 窗口分别为 1294–1683、1309–2134、1137–1533 和 1
 
 | 现象 | 已知情况或可能原因 | 去哪里看，怎么验证 |
 |---|---|---|
-| 新 Home 或路径超出旧软件窗 | 历史参考姿态在新模型中为 (150, 0, 104) mm。九预设正常及逐帧中止需求为 S1 1294–1683、S2 1486–2134、S3 1137–1533、S4 1317–1583 µs。旧 S2/S3 宽窗为 1375–1585、990–1315 µs。 | [配置](app/v4_calibration_config.h) 和 [映射](app/v4_coordination.c)。实测 S2/S3 的角度方向、零点和比例，核对实体 Home 后重算限位余量。860 和 2101 µs 均为外推。 |
+| 轨迹报 `PULSE_LIMIT` | 正式版先核对名义窗口和首个越界姿态。配对更新实测映射及安全窗。 | [配置](app/v4_calibration_config.h) 和 [映射](app/v4_coordination.c)。核对实体 Home 后，用正式规则重算限位余量。 |
 | Home 静止抖动 | 静止时定时器重复同一个目标。供电下陷、PWM 实际波形、支撑、间隙和舵机保持响应均待区分。 | [PWM 驱动](drivers/servo_pwm.c)。在抖动轴插头相对本地 GND 同时测脉宽及电源，对比悬空和接触纸面。查同步时同时测 D6 和 D9。 |
 | 笔不落纸、压得过深或笔迹偏移 | 纸面 Z、未压缩笔长、装配偏移、弹簧行程或 Roll 时的接触姿态可能有误差。 | [配置](app/v4_calibration_config.h) 和 [接触补偿](app/v4_coordination.c)。测纸面、自由笔尖、轴向压缩和实际接触力，先验短线和小方框，再验 MIT。 |
 | 提交后等待久或 B1 回程迟缓 | 提交后运行四轴轨迹规划。B1 中止后生成一次回程。正式版本的板端耗时待实测。 | [任务](app/motion_task.c) / [回放](app/replay.c)。分别量提交到结果、B1 去抖后到首个回程 PWM 的时间，记录输入和帧数。 |
@@ -264,6 +266,6 @@ S1–S4 正式 PWM 窗口分别为 1294–1683、1309–2134、1137–1533 和 1
 
 ## H. 后续优先级
 
-- **P0** · 实测四轴映射、Home 和安全行程，测纸面与弹簧。用实测参数跑完整回归，完成 PWM 启用检查，再验证悬空 Home、MIT 落纸和书写中 B1 回程。
+- **P0** · 实测四轴映射、Home 和安全行程，测纸面与弹簧。用实测参数跑完整回归，再验证悬空 Home、MIT 落纸和书写中 B1 回程。
 - **P1** · 根据实体笔迹调整 S1/S4 分配、倾角和压力。根据示波器及实测轨迹定位抖动、速度和加速度问题。测量并优化规划与 B1 响应时间。
 - **P2** · 根据校准记录完善采样工具。实测显示性能需要改进时再优化轨迹规划，并补充可区分限位、净空和容量的错误反馈。

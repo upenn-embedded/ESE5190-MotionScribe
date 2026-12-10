@@ -1,5 +1,7 @@
 # Hardware and Mechanical Design
 
+[Project home](../README.md) · [Engineering guide](../docs/engineering.md) · [Motion control](../software/motion-control/README.md)
+
 The reference assembly uses a Raspberry Pi 4B, 7-inch touchscreen, NUCLEO-F411RE, Adeept ADA031 V4.0 arm, four PWM servos and a passive compliant pen holder. Haoyu Shi and Ray Lin designed the holder. Fangdong Yuan and Ray Lin led robot bring-up and integration. [Team contributions](../CONTRIBUTORS.md)
 
 ## Wiring

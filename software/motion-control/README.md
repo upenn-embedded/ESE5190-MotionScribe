@@ -1,6 +1,10 @@
-# Embedded Firmware and Robotic Arm Control
+# Embedded Firmware & Robotic Arm Control
 
-Maintainer: **Fangdong Yuan**. This bare-metal application accepts drawing jobs on the NUCLEO-F411RE, plans Cartesian motion, chooses coordinated four-axis servo commands, and replays them through TIM2/TIM3.
+[Project home](../../README.md) · [Path processing](../path-processing/README.md) · [Pi interface](../user-interface/README.md)
+
+Fangdong Yuan developed the arm model, four-axis coordination, Cartesian timing, servo mapping and PWM replay. The bare-metal application takes sampled jobs, plans motion and updates four servo commands through TIM2 and TIM3.
+
+## Important files
 
 | Entry | Responsibility |
 | --- | --- |
@@ -10,7 +14,11 @@ Maintainer: **Fangdong Yuan**. This bare-metal application accepts drawing jobs 
 | [app/replay.c](app/replay.c), [drivers](drivers/) | Home, B1 cancellation, 20 ms replay and peripheral I/O |
 | [protocol](protocol/), [motion/sources.cmake](motion/sources.cmake) | Wire adapter and shared ARM/Host source list |
 
+## Library use
+
 Initialize the path model with `v4_path_model_init()`. Pose APIs work in millimetres and radians. A `ServoFrame` holds four microsecond commands. `hover_plan()` accepts a preset or ordered handwriting and produces a complete frame buffer. Check `MotionStatus` before using the output. The planner and return planner share temporary storage. Call them serially and keep callbacks non-reentrant.
+
+## Build, configuration and tests
 
 Use the `motionscribe-v4-mechanical-roll` CMake preset with the [toolchain and CubeIDE instructions](../../docs/engineering.md#stm32-build-and-verification). The [path-processing Core](../path-processing/Core/) is shared directly with Host. The modules link into one production image.
 
