@@ -25,8 +25,9 @@
   <meta name="twitter:image" content="https://upenn-embedded.github.io/ESE5190-MotionScribe/assets/motionscribe-social.jpg">
   <meta name="twitter:image:alt" content="MotionScribe, Creativity in motion. Concept visualization of a robot drawing a fern, credited to Team 08 — Infinity.">
   <link rel="icon" href="./ink-mark.svg?v=lifted-ink" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=product-demo-2">
+  <link rel="stylesheet" href="./styles.css?v=host-replay">
   <script src="./site.js?v=product-demo-2" defer></script>
+  <script src="./replay.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -45,10 +46,10 @@
       <div class="wrap art-layout">
         <div class="art-copy">
           <h1 id="title">Creativity<br><em>in motion.</em></h1>
-          <p class="art-deck">An interactive drawing robot that brings human imagination to paper.</p>
+          <p class="art-deck">Sketch on a touchscreen. A four-axis robot draws it in ink.</p>
           <div class="actions">
-            <a class="button primary" href="#experience">Meet the prototype <span aria-hidden="true">↓</span></a>
-            <a class="text-link" href="#design">Explore the engineering <span aria-hidden="true">↗</span></a>
+            <a class="button primary" href="#final-video">Watch the demo · 3:03 <span aria-hidden="true">↓</span></a>
+            <a class="text-link" href="#execution">Explore motion control <span aria-hidden="true">↗</span></a>
           </div>
         </div>
         <figure class="art-image">
@@ -421,10 +422,26 @@
         <div class="story-copy">
           <p class="eyebrow">03 / STM32 motion control</p>
           <h3>A fixed clock for a changing path.</h3>
-          <p>The Raspberry Pi sends stroke records or a preset ID over I²C. The STM32 checks CRC-16, packet sequence and chunk offsets, then uses explicit upload, planning and replay states. A complete, validated plan enters a bounded frame buffer.</p>
-          <p>Register-level C maps joint angles to calibrated pulse widths. TIM2 and TIM3 produce four synchronized PWM channels with a nominal 20 ms frame. The first B1 press commands Home. During a draw, B1 discards pending frames and plans a lift and return from the last commanded pose.</p>
+          <p>Fangdong Yuan designed the four-axis motion controller. The STM32 plans a complete path before it starts drawing. A single 5,000-frame buffer keeps the inverse kinematics calculations out of the 20 ms replay loop.</p>
+          <p>Register-level C drives four PWM channels through TIM2 and TIM3. Pressing B1 during a drawing discards the remaining frames and reuses the buffer for a return from the last commanded pose.</p>
+          <p id="trace-hint" hidden>Select <strong>First lift</strong> and press <strong>Play</strong>. The modeled tip rises between the M and the I. The plan allocates 3.74 seconds to lift, travel and lower before the next stroke.</p>
           <a class="text-link" href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/software/motion-control/app/replay.c">Replay state machine ↗</a>
         </div>
+        <figure id="command-trace" hidden aria-labelledby="trace-title">
+          <div class="trace-row"><strong id="trace-title">MIT · Host replay</strong><span id="trace-phase"></span></div>
+          <canvas width="1080" height="380" role="img" aria-label="Top view of six MIT strokes. The dot tracks the modeled pen tip. Only draw frames leave a line."></canvas>
+          <div class="trace-row"><span id="trace-time"></span><span id="trace-height"></span></div>
+          <input type="range" min="0" max="1766" value="1137" step="1" aria-label="Replay frame index">
+          <div class="trace-row">
+            <button type="button" id="trace-play">Play</button>
+            <button type="button" id="trace-lift">First lift</button>
+            <span id="trace-index"></span>
+          </div>
+          <div class="trace-pulses" aria-label="Commanded pulse widths in microseconds">
+            <span>S1 · Yaw<b></b></span><span>S2 · Shoulder<b></b></span><span>S3 · Elbow<b></b></span><span>S4 · Roll<b></b></span>
+          </div>
+          <figcaption>AI-assisted post-release replay of v1.0.0 commands. The C model infers tip height above the paper from PWM. Physical clearance was not measured. <a href="./assets/mit-v1.csv" download>CSV</a> · <a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/docs/verification.md">Reproduce</a></figcaption>
+        </figure>
         <div class="execution-ladder">
           <dl>
             <div><dt>Pen up</dt><dd>Travel above the paper to the next stroke.</dd></div>
@@ -488,7 +505,7 @@
         </div>
         <div class="model-strip" id="motion-regression">
           <div><p class="eyebrow">Host regression · MIT preset · v1.0.0</p><strong>0.287 <small>mm</small></strong><span>Maximum modeled drawing error</span></div>
-          <p>The host generated 1,767 frames for the released MIT preset. The model compares the target path with the tip position inferred from PWM commands. Physical drawing error and repeatability await measurement.</p>
+          <p>The <a href="#execution">MIT replay</a> uses all 1,767 frames generated on the host. The model compares the target path with the tip position inferred from PWM commands. Physical drawing error and repeatability await measurement.</p>
           <a class="text-link" href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/software/motion-control/developer-notes.zh.md">Firmware test record <span aria-hidden="true">↗</span></a>
         </div>
         <div class="requirements">
@@ -584,6 +601,7 @@
       <div class="section-head"><p class="eyebrow">Project documentation</p><h2 id="documents-title">Reports and source.</h2></div>
       <ul>
         <li><a href="./documents/MotionScribe_Final_Demo.pdf">Final Report <span>PDF ↗</span></a></li>
+        <li><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/docs/verification.md">Host tests and engineering decisions <span>GitHub ↗</span></a></li>
         <li><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/docs/engineering.md">Engineering guide <span>GitHub ↗</span></a></li>
         <li><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/tree/main/coursework">Course archive <span>GitHub ↗</span></a></li>
         <li><a href="https://github.com/upenn-embedded/ESE5190-MotionScribe/blob/main/README.md">Repository README <span>GitHub ↗</span></a></li>

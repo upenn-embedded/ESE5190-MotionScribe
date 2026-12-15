@@ -1,22 +1,19 @@
 # MotionScribe
 
-**Creativity in motion.**
+**Creativity in motion.** A standalone drawing robot built with a Raspberry Pi touchscreen, bare-metal C on an STM32F411 and a four-axis pen arm.
 
-Interactive Creative Robotics · Team 08 — Infinity
+[Watch the physical demo · 3:03](https://drive.google.com/file/d/1pr331Fegfl4WxxYpgO53VG3bhnjaFLOQ/view) · [Website](https://upenn-embedded.github.io/ESE5190-MotionScribe/) · [Interactive command replay](https://upenn-embedded.github.io/ESE5190-MotionScribe/#execution) · [Run without hardware](docs/engineering.md#host-tests)
 
-University of Pennsylvania · ESE 5190 Smart Devices · Fall 2026
+[![Touchscreen sketch and the pen drawing on paper](docs/assets/touch-to-ink.webp)](https://upenn-embedded.github.io/ESE5190-MotionScribe/#experience)
 
+**Team 08 — Infinity** · University of Pennsylvania · ESE 5190 Smart Devices · Fall 2026<br>
 Fangdong Yuan · Haoyu Shi · Ray Lin
 
-## Product overview
+## From touch to ink
 
-MotionScribe turns touchscreen sketches and nine built-in patterns into ink drawings. The Raspberry Pi captures and previews the input, then sends a job to the STM32. The arm draws each stroke and lifts the pen between strokes. The system runs without a development PC. On the Nucleo, B1 commands Home at startup and cancels active drawing with an on-demand return.
+Draw a sketch or choose one of nine patterns. The Pi sends strokes over I²C. The STM32 plans the entire job, then updates four servo commands every 20 ms and lifts the pen between strokes. The [final report](coursework/MotionScribe_README_Final_Demo.md) documents the physical demo.
 
-## Final demonstration
-
-![The assembled MotionScribe prototype with its touchscreen and four-axis pen arm](docs/assets/prototype-mobile.jpg)
-
-The team demonstrated drawing on paper at Demo Day. [Watch the final demo (3:03)](https://drive.google.com/file/d/1pr331Fegfl4WxxYpgO53VG3bhnjaFLOQ/view) · [Project website](https://upenn-embedded.github.io/ESE5190-MotionScribe/) · [Final report](coursework/MotionScribe_README_Final_Demo.md)
+**Inside the motion controller** · Fangdong Yuan implemented four-axis inverse kinematics, Cartesian timing and timer-driven replay. A single 40 KB buffer holds the drawing or its abort return. [See why that matters, how mirrored lettering was diagnosed and what the tests prove](docs/verification.md).
 
 ## System architecture
 
@@ -53,9 +50,13 @@ The drawing setup uses an Adeept ADA031 V4.0 arm and a passive compliant pen hol
 
 ## Validation
 
-The v1.0.0 production-rule host record covers nine presets, multi-stroke handwriting and 19,725 B1 abort-return starting frames. It checks commanded PWM against nominal kinematics. The final demo and archived STM32 pre-IK captures document physical operation and on-board path processing. [Verification record](docs/engineering.md#verification-record) · [Course archive](coursework/README.md)
+The released host tests checked 9/9 presets and 19,725 abort-return starting frames. For MIT the peak modeled drawing error was 0.287 mm, comparing the target with forward kinematics from quantized PWM. Physical accuracy and repeatability remain unmeasured. [Bench and course evidence](docs/engineering.md#verification-record) · [STM32 pre-IK captures](coursework/MVP_Demo/)
+
+**Post-release work with AI assistance** added Pi input validation, cross-language regression, clearer clearance diagnostics, CI and the browser replay. [Before and after](docs/verification.md#post-release-review) · [Original v1.0.0](https://github.com/upenn-embedded/ESE5190-MotionScribe/tree/v1.0.0) · [Preservation](docs/preservation.md)
 
 ## Quick start
+
+Start with the [three-command host check](docs/engineering.md#host-tests) to exercise the Pi client, planner and replay on a computer. The [CI workflow](.github/workflows/host.yml) also exports the trace and test log.
 
 Follow the [STM32 build and CubeIDE instructions](docs/engineering.md#stm32-build-and-verification) to build `motionscribe_hover.elf` with the `motionscribe-v4-mechanical-roll` preset. For the Raspberry Pi, use the [touchscreen setup and launch instructions](software/user-interface/README.md#build-and-run). Check the [wiring and first-Home sequence](docs/engineering.md#hardware-and-bring-up) before powering the servos.
 
@@ -65,7 +66,7 @@ Follow the [STM32 build and CubeIDE instructions](docs/engineering.md#stm32-buil
 software/
   user-interface/     Pi application and I²C client · Haoyu Shi
   path-processing/    protocol, sampler, presets and capture project · Ray Lin
-  motion-control/     production firmware and Host/bench tests · Fangdong Yuan
+  motion-control/     production firmware and host/bench tests · Fangdong Yuan
 hardware/             wiring, arm model, BOM and fabrication references
 docs/                 integration guide, protocol contract and GitHub Pages
 coursework/           proposals, reports and original verification evidence
