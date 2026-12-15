@@ -86,7 +86,7 @@ if (finalVideoSource) {
   try {
     url = new URL(finalVideoSource, document.baseURI);
   } catch {
-    // An invalid source leaves the coming-soon state visible.
+    // Leave the direct video link available if the embed URL is invalid.
   }
 
   const isWeb = url && (url.protocol === "https:" || (url.protocol === "http:" && location.protocol === "http:"));

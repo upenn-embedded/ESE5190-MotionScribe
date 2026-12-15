@@ -4,7 +4,7 @@
 
 ## STM32 build and verification
 
-Use `main` for the latest documentation or `v1.0.0` for the Demo baseline. Install CMake 3.25 or later, Ninja, and Arm GNU Toolchain. Install `STMicroelectronics.stm32f4xx_dfp` 1.2.0 via the STM32Cube pack manager. CMake fetches CMSIS Core 5.9.0 and ST CMSIS Device F4 2.6.11 and checks their release archive SHA-256 hashes. Set `CMSIS_PACK_ROOT` for a nondefault pack location and `CUBE_BUNDLE_PATH` to the installed ST tool bundle if its compiler is outside PATH.
+Use `main` for maintenance or `v1.0.0` to reproduce the course release. [Host tests](#host-tests) run without the embedded toolchain. Install CMake 3.25 or later, Ninja, and Arm GNU Toolchain (reproduced with STM32 GNU 14.3.1). Install `STMicroelectronics.stm32f4xx_dfp` 1.2.0 via the STM32Cube pack manager. CMake fetches CMSIS Core 5.9.0 and ST CMSIS Device F4 2.6.11 and checks their release archive SHA-256 hashes. Set `CMSIS_PACK_ROOT` for a nondefault pack location and `CUBE_BUNDLE_PATH` to the installed ST tool bundle if its compiler is outside PATH.
 
 ```sh
 cd software/motion-control

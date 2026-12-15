@@ -6,7 +6,7 @@ async function loadCommandTrace() {
   const rows = (await response.text()).trim().split(/\r?\n/).slice(1).map(line => {
     const [name, ...fields] = line.split(",");
     const [frame, time, phase, x, y, z, ...pwm] = fields.map(Number);
-    if (name !== "MIT" || pwm.length !== 4 || !fields.every(v => v && Number.isFinite(+v))) {
+    if (name !== "MIT" || pwm.length !== 4 || !fields.every(v => v.trim() && Number.isFinite(+v))) {
       throw new Error("Invalid trace row");
     }
     return {frame, time, phase, x, y, z, pwm};
@@ -17,6 +17,14 @@ async function loadCommandTrace() {
       rows.some((row, i) => row.frame !== i || !phases[row.phase] || row.time !== i / 50)) {
     throw new Error("Unexpected trace dimensions");
   }
+  const lift = rows.findIndex(row => row.phase === 3);
+  if (lift < 0) throw new Error("Missing lift");
+  const height = row => row.z - 75; // v1.0.0 paper plane in millimeters
+  const xTime = i => 540 * i / (rows.length - 1);
+  const cursor = figure.querySelector(".height-trace line");
+  figure.querySelector(".height-trace path").setAttribute("d", rows.map((row, i) =>
+    (i ? "L" : "M") + xTime(i).toFixed(2) + " " + (47 - 1.5 * height(row)).toFixed(2)
+  ).join(" "));
   const canvas = figure.querySelector("canvas");
   const ctx = canvas.getContext("2d");
   const play = figure.querySelector("#trace-play");
@@ -41,6 +49,8 @@ async function loadCommandTrace() {
   function render(i) {
     const row = rows[i];
     slider.value = i;
+    cursor.setAttribute("x1", xTime(i));
+    cursor.setAttribute("x2", xTime(i));
     ctx.clearRect(0, 0, 540, 190);
     ink(last, "#c7d8cb");
     ink(i, "#183e32");
@@ -53,10 +63,10 @@ async function loadCommandTrace() {
     ctx.lineWidth = 2;
     ctx.stroke();
     figure.querySelector("#trace-phase").textContent = phases[row.phase];
-    figure.querySelector("#trace-time").textContent = row.time.toFixed(2) + " / 35.32 s";
-    figure.querySelector("#trace-height").textContent = "Height " + (row.z - 75).toFixed(2) + " mm";
+    figure.querySelector("#trace-time").textContent = row.time.toFixed(2) + " / " + rows[last].time.toFixed(2) + " s";
+    figure.querySelector("#trace-height").textContent = "Tip height " + height(row).toFixed(2) + " mm";
     figure.querySelector("#trace-index").textContent = "Frame " + i + " / " + last;
-    slider.setAttribute("aria-valuetext", "Frame " + i + ", " + phases[row.phase] + ", " + row.time + " seconds");
+    slider.setAttribute("aria-valuetext", "Frame " + i + ", " + phases[row.phase] + ", " + row.time + " seconds, height " + height(row).toFixed(2) + " mm");
     pulses.forEach((node, j) => { node.textContent = row.pwm[j] + " µs"; });
   }
 
@@ -80,7 +90,7 @@ async function loadCommandTrace() {
   });
   slider.addEventListener("input", () => { render(Number(slider.value)); pause(); });
   figure.querySelector("#trace-lift").addEventListener("click", () => {
-    render(rows.findIndex(row => row.phase === 3));
+    render(lift);
     pause();
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
