@@ -44,7 +44,7 @@ if (typeof lightbox.showModal === "function") {
     link.addEventListener("click", (event) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      enlarged.classList.toggle("elevation", Boolean(link.closest(".prototype")));
+      enlarged.classList.toggle("elevation", link.matches(".elevation-link"));
       lightbox.querySelector(".concept-caption").hidden = !link.closest(".art-image");
       enlarged.src = link.href;
       enlarged.alt = link.querySelector("img")?.alt ?? link.dataset.alt ?? "";
