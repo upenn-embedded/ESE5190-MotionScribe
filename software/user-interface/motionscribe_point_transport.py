@@ -1,17 +1,12 @@
 #!/usr/bin/env python3
-"""MotionScribe v1.0: send ONLY touch/path point records through handwriting commands.
+"""Upload ordered handwriting or select an STM32 preset using 64-byte I2C frames.
 
-The STM32 protocol REQUIRES 64-byte envelopes, CRC, and start/chunk/commit
-control commands; a payload point is strictly <int16 x, int16 y, uint8 stroke>.
-No SELECT_FLASH, JSON, C files, or text strings are sent over I2C.
-
-Hardware operation is explicit: call transfer_points() only when a user completes
-an input. This module never initiates a drawing or drives PWM by itself.
+Hardware access begins only when a transfer opens RawI2C. A successful ACK
+confirms plan publication. The arm may still be replaying the drawing.
 """
 from __future__ import annotations
 
 import argparse
-import fcntl
 import json
 import os
 import struct
@@ -30,6 +25,7 @@ CMD_COMMIT_HANDWRITING = 0x06
 CMD_SELECT_FLASH = 0x07
 CMD_ACK_RESULT = 0x0B
 MAX_POINTS = 384  # STM32 RX_POINTS
+MAX_STROKES = 64  # STM32 STROKE_LIMIT
 MAX_CHUNK_POINTS = 10  # 10 * 5 bytes <= 54-byte frame payload
 POINT = struct.Struct('<hhB')
 STATUS = struct.Struct('<BBBHI')
@@ -85,14 +81,18 @@ def unpack_reply(raw: bytes, command: int, sequence: int, offset: int = 0) -> di
 def point_bytes(points) -> bytes:
     """points: iterable[(x pixel, y pixel, zero-based stroke_id)]."""
     output = bytearray()
+    previous = 0
     for index, triple in enumerate(points):
         if len(triple) != 3:
             raise ValueError(f'point {index} needs x,y,stroke_id')
         x, y, stroke = triple
         if not all(isinstance(v, (int, float)) for v in (x, y, stroke)):
             raise ValueError(f'point {index} is not numeric')
-        if not (0 <= int(stroke) <= 255 and float(stroke).is_integer()):
-            raise ValueError('Stroke ID must fit uint8')
+        if not (0 <= stroke < MAX_STROKES and float(stroke).is_integer()):
+            raise ValueError(f'point {index}: STM32 stroke ID must be 0..{MAX_STROKES - 1}')
+        if (index == 0 and stroke != 0) or stroke not in (previous, previous + 1):
+            raise ValueError(f'point {index}: stroke IDs must start at 0 and advance by one')
+        previous = int(stroke)
         xi, yi = round(x), round(y)
         if not (-32768 <= xi <= 32767 and -32768 <= yi <= 32767):
             raise ValueError(f'Coordinate out of int16 range: {xi},{yi}')
@@ -110,6 +110,7 @@ def status_payload(payload: bytes) -> dict:
 
 class RawI2C:
     def __init__(self, bus=1, address=ADDRESS):
+        import fcntl  # Linux only. Mock ports never open a device.
         self.fd = os.open(f'/dev/i2c-{bus}', os.O_RDWR)
         try:
             fcntl.ioctl(self.fd, I2C_SLAVE, address)
@@ -253,7 +254,7 @@ def _run_task(submit, source, point_count, stroke_count, preset_id, bus, address
                                   'status': 'PASS', 'next_sequence': s.sequence, 'log': str(log)}
                         s.event(event='pass', **result)
                         print(f'[POINT PASS] {source}: {point_count} points, {st["frames"]} frames; '
-                              f'STM32 returned IDLE', flush=True)
+                              f'planner ACK received; replay may still be active', flush=True)
                         return result
                     if st['state'] not in (1, 2, 3):
                         raise TransferError(f'Unexpected state after COMMIT: {st}')
@@ -268,7 +269,7 @@ def _run_task(submit, source, point_count, stroke_count, preset_id, bus, address
 def self_test():
     assert crc16(b'123456789') == 0x29B1
     assert len(make_frame(CMD_WRITE_CHUNK, 1, b'\x00' * 50)) == 64
-    assert len(point_bytes([(123, 456, 0), (3, 9, 7)])) == 10
+    assert len(point_bytes([(123, 456, 0), (3, 9, 1)])) == 10
     assert point_bytes([(123, 456, 0)]) == struct.pack('<hhB', 123, 456, 0)
     assert make_frame(7, 0, b'\x05').hex(' ').endswith('48 a2')
     status = status_payload(struct.pack('<BBBHI', 4, 0, 1, 329, 4685))

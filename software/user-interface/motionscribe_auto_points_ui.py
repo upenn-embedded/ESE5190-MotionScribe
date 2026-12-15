@@ -952,13 +952,13 @@ class App:
             self.status = "I2C disabled; preview/capture remains local."
             return False
         try:
-            from motionscribe_point_transport import MAX_POINTS, point_bytes, transfer_points
+            from motionscribe_point_transport import MAX_POINTS, MAX_STROKES, point_bytes, transfer_points
             clean = [(list(points), color) for points, color in strokes if points]
             if not clean:
                 self.status = "No drawing points to send."
                 return False
-            if len(clean) > 255:
-                raise ValueError("Too many strokes for uint8 stroke_id")
+            if len(clean) > MAX_STROKES:
+                raise ValueError(f"STM32 accepts up to {MAX_STROKES} strokes.")
             raw_count = sum(len(path) for path, _ in clean)
             if raw_count <= MAX_POINTS:
                 paths = clean  # Preserve real evdev samples when they fit STM32 memory.
@@ -996,11 +996,14 @@ class App:
                 self.point_busy = False
                 if success:
                     if result.get('preset_id') is not None:
-                        self.status = f"Preset 0x{result['preset_id']:02X}: {result['status']}"
+                        message = result["status"]
+                        if message == "PASS":
+                            message = "Plan accepted. Replay may still be active."
+                        self.status = f"Preset 0x{result['preset_id']:02X}: {message}"
                         print('[PRESET RESULT]', result, flush=True)
                         continue
-                    self.status = (f"STM32 completed {result['points']} point records; "
-                                   f"ACK -> IDLE; log saved.")
+                    self.status = (f"Plan accepted ({result['points']} points). "
+                                   "Replay may still be active.")
                     print('[POINT COMPLETE]', result, flush=True)
                 else:
                     self.status = f"STM32 POINT TRANSFER FAILED: {result}"

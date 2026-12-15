@@ -1,6 +1,7 @@
 name: Host verification
 on:
   push:
+    branches: [main, "post-release/**"]
   pull_request:
 
 permissions:
@@ -19,7 +20,7 @@ jobs:
           cc --version
           cmake --version
           python3 --version
-          cmake -S software/motion-control/tests/host -B build/host -DCMAKE_BUILD_TYPE=Release -DMOTIONSCRIBE_PHASE2_MODE=3 -DMOTIONSCRIBE_TEST_PRODUCTION_LIMITS=ON
+          cmake -S software/motion-control/tests/host -B build/host -DCMAKE_BUILD_TYPE=Release -DMOTIONSCRIBE_PHASE2_MODE=3 -DMOTIONSCRIBE_TEST_PRODUCTION_LIMITS=ON -DMOTIONSCRIBE_TEST_PI=ON
           cmake --build build/host --parallel 2
       - name: Check motion, protocol and replay
         run: |
