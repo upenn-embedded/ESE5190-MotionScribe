@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -99 680 512" fill="none" stroke="#dbe6d7" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">
+  <title>V4 arm, schematic side elevation at nominal Home</title>
+  <desc>The base supports a shoulder and elbow. An offset pen sits perpendicular to the forearm. The tip is above the paper at Home. Dashed lines are construction guides.</desc>
+  <defs>
+    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <path d="M0 0v6" stroke="#9bbca7" stroke-width="1.3"/>
+    </pattern>
+    <g id="pivot">
+      <circle r="18" fill="#163c30"/><circle r="13"/><circle r="5" fill="#dbe6d7"/>
+      <path d="M-24 0h12m24 0h12M0-24v12m0 24v12" stroke-width=".8"/>
+    </g>
+  </defs>
+  <!-- 2.25 SVG units per mm. Table Z = 0, shoulder Z = 88 mm. -->
+  <g stroke="#90ad97" stroke-width=".85">
+    <path d="M28 385h624M143-57v461M38 187h159M480-72v354" stroke-dasharray="7 5"/>
+    <path d="M58 385v-22h170v22zm7 4h157" />
+    <path d="M62 64a146.25 146.25 0 0 1 207 49M288-41a135 135 0 0 1-38 128M383 143a164 164 0 0 0 192-50" />
+    <path d="M394 215.25h245l15 5H380zM380 220v165m274-165v165" stroke-dasharray="3 5"/>
+    <path d="M55 187v198m-5-193 10-10m-10 208 10-10M46 187h50M36 385h50"/>
+    <text transform="translate(42 290) rotate(-90)" fill="#bdcebe" stroke="none" font-family="monospace" font-size="14">88 mm</text>
+  </g>
+  <path d="M60 364h166v20H60zM103 345h80v17h-80z" fill="url(#hatch)"/>
+  <path d="M89 345v-33h108v33zM82 312v-17h122v17zM94 295v-18h98v18z" fill="#193f32"/>
+  <path d="M89 337h108M82 307h122M94 289h98M113 277v-90a30 30 0 0 1 60 0v90z" fill="#193f32"/>
+  <path d="M121 271v-79h44v79z" fill="url(#hatch)"/>
+  <g transform="translate(143 187) rotate(17.12)">
+    <rect x="-17" y="-146.25" width="34" height="146.25" fill="#234b3b"/>
+    <rect x="-10" y="-130" width="20" height="113" rx="9" fill="#163c30"/>
+    <path d="M-17-111h7m20 0h7m-34 81h7m20 0h7"/>
+  </g>
+  <g transform="translate(186 47.25) rotate(-12.33)">
+    <rect y="-14" width="135" height="28" fill="#234b3b"/>
+    <path d="M18-7h95V7H18z" fill="url(#hatch)"/>
+    <path d="M116-21h38v42h-38zM155-10h99v20h-99z" fill="#163c30"/>
+    <path d="M162 0h80m-73-11v22m61-22v22"/>
+    <path d="M244-15h42v30h-42z" fill="#193f32"/>
+    <g transform="translate(265.5 0)">
+      <path d="M-8-32H8v147l-4 16-2 24-2 9-2-9-2-24-4-16z" fill="#193f32"/>
+      <path d="M-8-28H8m-16 139H8m-12 19h8M-6 107V56M-17-8H17v62H-17z" fill="#234b3b"/>
+      <path d="M-17 0H17m-34 43H17m-34 5H17M-11 5h22v33h-22z" fill="url(#hatch)"/>
+    </g>
+    <use href="#pivot" x="135"/>
+  </g>
+  <use href="#pivot" x="186" y="47.25"/>
+  <use href="#pivot" x="143" y="187"/>
+  <g stroke="#b1c9b5" stroke-width="1">
+    <path d="M169 47H84L55 82M162 187h61l19 19M195 321h59l18-18M463 8h58l20 20"/>
+    <path d="M480 151h62l19-19M445 216h176"/>
+  </g>
+  <g fill="#e1e9dc" stroke="none" font-family="Georgia,serif" font-size="19" font-style="italic">
+    <text x="18" y="102">Elbow</text><text x="242" y="225">Shoulder</text>
+    <text x="274" y="305">Base</text><text x="544" y="43">Pen holder</text>
+    <text x="562" y="131">Tip</text><text x="557" y="242">Paper</text>
+  </g>
+</svg>
