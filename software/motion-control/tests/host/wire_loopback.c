@@ -9,7 +9,7 @@
 
 static uint32_t now;
 static unsigned writes;
-static bool pressed;
+static bool pressed, homed, mismatch;
 
 uint32_t board_millis(void) { return now; }
 bool board_button_pressed(void) { return pressed; }
@@ -18,8 +18,16 @@ bool servo_pwm_take_frame_tick(void) { return true; }
 
 void servo_pwm_set_pose(const uint16_t joints[ARM_JOINTS], uint16_t wrist)
 {
-    (void)joints;
-    (void)wrist;
+    /* The first output arms Home. Jobs replay from frame 1 on the next tick. */
+    if (homed) {
+        if (writes + 1U >= REPLAY_FRAME_LIMIT) {
+            mismatch = true;
+            return;
+        }
+        const uint16_t *expected = replay_staging()[writes + 1U];
+        if (memcmp(joints, expected, ARM_JOINTS * sizeof *joints) != 0 ||
+            wrist != expected[SERVO_WRIST]) mismatch = true;
+    }
     ++writes;
 }
 
@@ -41,11 +49,16 @@ int main(void)
     advance(40, false);
     if (writes != 1U) return 1; /* Home */
     writes = 0;
+    homed = true;
 
     char line[2 * WIRE_BYTES + 2];
     while (fgets(line, sizeof line, stdin)) {
         if (strcmp(line, "drain\n") == 0) {
             advance(REPLAY_FRAME_LIMIT + 40U, false);
+            if (mismatch) {
+                fputs("PWM output differs from the planned frame\n", stderr);
+                return 3;
+            }
             printf("%u\n", writes);
             writes = 0;
         } else {
