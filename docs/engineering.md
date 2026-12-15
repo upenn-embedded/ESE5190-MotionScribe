@@ -4,7 +4,7 @@
 
 ## STM32 build and verification
 
-Use `main` for the latest documentation or `v1.0.0` for the Demo baseline. Install CMake 3.25 or later, Ninja, and Arm GNU Toolchain. Install `STMicroelectronics.stm32f4xx_dfp` 1.2.0 via the STM32Cube pack manager. CMake fetches CMSIS Core 5.9.0 and ST CMSIS Device F4 2.6.11 and checks their release archive SHA-256 hashes. Set `CMSIS_PACK_ROOT` for a nondefault pack location and `CUBE_BUNDLE_PATH` to the installed ST tool bundle if its compiler is outside PATH.
+Use `main` for maintenance or `v1.0.0` to reproduce the course release. [Host tests](#host-tests) run without the embedded toolchain. Install CMake 3.25 or later, Ninja, and Arm GNU Toolchain (reproduced with STM32 GNU 14.3.1). Install `STMicroelectronics.stm32f4xx_dfp` 1.2.0 via the STM32Cube pack manager. CMake fetches CMSIS Core 5.9.0 and ST CMSIS Device F4 2.6.11 and checks their release archive SHA-256 hashes. Set `CMSIS_PACK_ROOT` for a nondefault pack location and `CUBE_BUNDLE_PATH` to the installed ST tool bundle if its compiler is outside PATH.
 
 ```sh
 cd software/motion-control
@@ -14,13 +14,15 @@ cmake --build --preset motionscribe-v4-mechanical-roll
 
 ### Host tests
 
-From `software/motion-control`, use a native C compiler to build the production-rule tests.
+From the repository root use CMake 3.25+, a native C11 compiler and Python 3.9+ for the loopback. This path uses the Python standard library and local C sources. No STM32 packs, Pi packages, device or servo connection are required.
 
 ```sh
-cmake -S tests/host -B build/host -DMOTIONSCRIBE_PHASE2_MODE=3 -DMOTIONSCRIBE_TEST_PRODUCTION_LIMITS=ON
-cmake --build build/host --config Debug
-ctest --test-dir build/host -C Debug --output-on-failure
+cmake -S software/motion-control/tests/host -B build/host -DCMAKE_BUILD_TYPE=Release -DMOTIONSCRIBE_PHASE2_MODE=3 -DMOTIONSCRIBE_TEST_PRODUCTION_LIMITS=ON -DMOTIONSCRIBE_TEST_PI=ON
+cmake --build build/host --config Release
+ctest --test-dir build/host -C Release --no-tests=error --output-on-failure
 ```
+
+Expect 8 passing tests including `pi_to_replay`. Omit the Python option in a fresh build directory for the seven C-only cases. The tagged release predates the loopback. For the independent Pi self-tests run [these two commands](../software/user-interface/README.md#operation-and-diagnostics). See [results, caveats and trace reproduction](verification.md). To build the firmware or bench targets, return to `software/motion-control`.
 
 ### CubeIDE download and bench targets
 
@@ -28,11 +30,13 @@ The ARM build emits `motionscribe_hover.elf` and `motionscribe_hover.hex` under 
 
 ### Diagnostics and shared sources
 
-The host test build links the same motion sources with I/O mocks. Run the built `trajectory_test --production-audit` for the compact preset acceptance report, `--transition-trace` for all-phase PWM/FK output, or `--fidelity` for raw, sampled and command draw coordinates. The optional `plot_fidelity.py` helper needs NumPy and Matplotlib. Keep its CSV output in `build/` or a scratch directory. A multi-config generator places executables under `build/host/Debug/`. A single-config generator places them directly under `build/host/`.
+From the repository root, the host test build links the same motion sources with I/O mocks. Run the built `trajectory_test --production-audit` for the compact preset acceptance report, `--transition-trace` for all-phase PWM/FK output, or `--fidelity` for raw, sampled and command draw coordinates. The optional `plot_fidelity.py` helper needs NumPy and Matplotlib. Keep its CSV output in `build/` or a scratch directory. A multi-config generator places executables under `build/host/Release/`. A single-config generator places them directly under `build/host/`.
 
 The [CMake dependency](../software/motion-control/cmake/ray-core.cmake) uses the path-processing Core beside motion-control. The ARM and host targets compile the same protocol, sampling and preset sources from the same checkout. The separate [capture project](../software/path-processing/README.md#build-capture-and-test) uses its own HAL and licenses. The [course archive](../coursework/README.md) holds the early simulation.
 
 ## Verification record
+
+[Post-release regression and evidence limits](verification.md) · [Preservation checklist](preservation.md)
 
 | Evidence | v1.0.0 result |
 | --- | --- |

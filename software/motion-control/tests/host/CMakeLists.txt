@@ -60,3 +60,16 @@ add_test(NAME replay_state_machine COMMAND replay_test)
 add_test(NAME replay_state_machine_prequeued COMMAND replay_test prequeued)
 add_test(NAME replay_state_machine_home_again COMMAND replay_test home-again)
 add_test(NAME replay_state_machine_return_failure COMMAND replay_test return-failure)
+
+# Opt in so native-only builds still work without a Python installation.
+option(MOTIONSCRIBE_TEST_PI "Exercise the Pi client against the C application" OFF)
+if(MOTIONSCRIBE_TEST_PI)
+    find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
+    add_executable(wire_loopback wire_loopback.c ../../app/replay.c
+        ../../app/motion_task.c ../../protocol/wire_task_data.c)
+    target_include_directories(wire_loopback PRIVATE mocks "${RAY_CORE}/Src")
+    target_link_libraries(wire_loopback PRIVATE v4_planner)
+    add_test(NAME pi_to_replay COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/test_loopback.py" "$<TARGET_FILE:wire_loopback>")
+    set_tests_properties(pi_to_replay PROPERTIES TIMEOUT 30)
+endif()

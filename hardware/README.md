@@ -19,6 +19,7 @@ The reference assembly uses a Raspberry Pi 4B, 7-inch touchscreen, NUCLEO-F411RE
 ## Geometry, calibration and fabrication
 
 - [V4 arm model](arm-model.md) and [linkage diagram](arm-geometry.svg) document the coordinate frame, dimensions and calibration reference. The runtime source is the [firmware calibration header](../software/motion-control/app/v4_calibration_config.h). Check the actual assembly, paper height and pen clearance during bring-up.
-- [Pen-holder drawing](../coursework/assets/figures/figure-3-compliant-pen-mount.svg), [printing and assembly evidence](../coursework/pi-sprint2/) and [final assembly photo](../docs/assets/prototype.jpg) show how the mechanism was built. The checked repository history contains no editable CAD or printable mesh for the fitted holder.
+- [Pen-holder drawing](../coursework/assets/figures/figure-3-compliant-pen-mount.svg), [printing and assembly evidence](../coursework/pi-sprint2/) and [final assembly photo](evidence/prototype.jpg) show how the mechanism was built. The checked repository history contains no editable CAD or printable mesh for the fitted holder.
+- [Touchscreen and drawing](evidence/touch-to-ink.webp) · [Arm and holder](evidence/arm-portrait.webp) · [Ink detail](evidence/paper-detail.jpg) · [Original team record](../coursework/MotionScribe_README_Final_Demo.md)
 - The [course BOM](../coursework/Proposal.md#7-bill-of-materials-bom) records planned sourcing, including the proposed V5.0 kit. The final assembly used V4.0, as documented in the [final report](../coursework/MotionScribe_README_Final_Demo.md).
 - See [bring-up and troubleshooting](../docs/engineering.md#hardware-and-bring-up) for commissioning and the safe first-Home sequence.

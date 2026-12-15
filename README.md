@@ -1,86 +1,36 @@
 # MotionScribe
 
-**Creativity in motion.**
+**Creativity in motion.** Draw on a touchscreen or pick one of nine patterns. A four-axis robot puts the strokes on paper with a real pen, without a development PC.
 
-Interactive Creative Robotics · Team 08 — Infinity
+[Watch the demo · 3:03](https://drive.google.com/file/d/1pr331Fegfl4WxxYpgO53VG3bhnjaFLOQ/view) · [Website](https://upenn-embedded.github.io/ESE5190-MotionScribe/) · [Interactive replay](https://upenn-embedded.github.io/ESE5190-MotionScribe/#execution) · [Run without hardware](docs/engineering.md#host-tests)
 
-University of Pennsylvania · ESE 5190 Smart Devices · Fall 2026
+[![MotionScribe — Creativity in motion. Concept Visualization of the arm tracing a fern.](docs/assets/motionscribe-social.jpg)](https://upenn-embedded.github.io/ESE5190-MotionScribe/#demo)
 
-Fangdong Yuan · Haoyu Shi · Ray Lin
+*Concept Visualization.* The [working prototype and drawings](coursework/MotionScribe_README_Final_Demo.md) were demonstrated at the University of Pennsylvania for **ESE 5190 · Smart Devices**.
 
-## Product overview
+## From touch to ink
 
-MotionScribe turns touchscreen sketches and nine built-in patterns into ink drawings. The Raspberry Pi captures and previews the input, then sends a job to the STM32. The arm draws each stroke and lifts the pen between strokes. The system runs without a development PC. On the Nucleo, B1 commands Home at startup and cancels active drawing with an on-demand return.
+| Stage | Engineering responsibility |
+| --- | --- |
+| [Raspberry Pi 4B](software/user-interface/) → I²C | **Haoyu Shi** built the Python touchscreen UI, stroke capture, input budgeting, preset previews and client. |
+| [STM32F411 path processing](software/path-processing/) | **Ray Lin** implemented packet validation, adaptive resampling, corner preservation and on-board pre-IK capture. |
+| [Bare-metal C motion control](software/motion-control/) → four servos | **Fangdong Yuan** modeled the arm, coordinated wrist roll with analytical IK, planned Cartesian speed and implemented TIM2/TIM3 PWM replay. |
 
-## Final demonstration
+Fangdong and Ray led system integration. Haoyu and Ray designed the compliant pen holder. All three tested and demonstrated the robot. [Team 08 — Infinity](CONTRIBUTORS.md) · [Hardware and wiring](hardware/) · [System diagram](https://upenn-embedded.github.io/ESE5190-MotionScribe/#design)
 
-![The assembled MotionScribe prototype with its touchscreen and four-axis pen arm](docs/assets/prototype-mobile.jpg)
+## How do you cancel a drawing mid-stroke?
 
-The team demonstrated drawing on paper at Demo Day. [Watch the final demo (3:03)](https://drive.google.com/file/d/1pr331Fegfl4WxxYpgO53VG3bhnjaFLOQ/view) · [Project website](https://upenn-embedded.github.io/ESE5190-MotionScribe/) · [Final report](coursework/MotionScribe_README_Final_Demo.md)
+The STM32 validates a whole job before replay. One 40,000-byte buffer holds up to 5,000 four-channel commands at a nominal 20 ms cadence. Pressing B1 during drawing discards the unused commands and reuses that buffer for a return from the last commanded pose.
 
-## System architecture
+**What the tests establish** · The C planner accepted all nine presets and generated returns from 19,725 preset frames. The [MIT replay](https://upenn-embedded.github.io/ESE5190-MotionScribe/#execution) shows the planned lift between letters. The [physical demo](https://upenn-embedded.github.io/ESE5190-MotionScribe/#demo) shows ink on paper. Physical accuracy and repeatability remain unmeasured.
 
-```mermaid
-flowchart TD
-  Touch["7-inch touchscreen"] --> UI["User interface<br/>Haoyu Shi · Raspberry Pi"]
-  UI -->|"I²C · 0x42"| RX
-  subgraph MCU["NUCLEO-F411RE"]
-    RX["Task reception and validation"] --> Path["Path processing<br/>Ray Lin"]
-    Path --> Motion["Lookahead, four-axis IK and PWM<br/>Fangdong Yuan"]
-    Motion --> Replay["20 ms replay"]
-  end
-  B1["B1"] --> Replay
-  Replay --> Arm["Adeept V4.0 · four servos and compliant pen holder"]
-```
-
-## Engineering modules
-
-### User Interface & Input System (Haoyu Shi)
-
-The Pi handles touch events, collects ordered handwriting strokes, previews patterns, and sends preset IDs or point records through the I²C client. [Interface module](software/user-interface/)
-
-### Path Processing & Adaptive Resampling (Ray Lin)
-
-On the STM32, the path layer validates wire commands, preserves stroke boundaries, loads packed preset points, and adaptively samples curves while retaining corners. [Path-processing module](software/path-processing/)
-
-### Embedded Firmware & Robotic Arm Control (Fangdong Yuan)
-
-The bare-metal application maps the sampled path to the workspace and schedules pen clearance and Cartesian speed. Analytical inverse kinematics coordinates base yaw and wrist roll while shoulder and elbow pitch keep the pen tip on its target path. Replay sends four quantized servo commands to the timers every 20 ms. [Motion-control module](software/motion-control/)
-
-### Hardware and Mechanical Design
-
-The drawing setup uses an Adeept ADA031 V4.0 arm and a passive compliant pen holder. [Wiring, geometry and fabrication records](hardware/)
-
-## Validation
-
-The v1.0.0 production-rule host record covers nine presets, multi-stroke handwriting and 19,725 B1 abort-return starting frames. It checks commanded PWM against nominal kinematics. The final demo and archived STM32 pre-IK captures document physical operation and on-board path processing. [Verification record](docs/engineering.md#verification-record) · [Course archive](coursework/README.md)
+[Motion control case study](docs/verification.md#motion-control-case-study) · [I²C contract](docs/protocol.md) · [Test evidence](docs/verification.md#baseline-and-repeatability)
 
 ## Quick start
 
-Follow the [STM32 build and CubeIDE instructions](docs/engineering.md#stm32-build-and-verification) to build `motionscribe_hover.elf` with the `motionscribe-v4-mechanical-roll` preset. For the Raspberry Pi, use the [touchscreen setup and launch instructions](software/user-interface/README.md#build-and-run). Check the [wiring and first-Home sequence](docs/engineering.md#hardware-and-bring-up) before powering the servos.
+- **On a computer** · [Build and run eight host tests](docs/engineering.md#host-tests) with CMake, a C compiler and Python. [CI runs and command traces](https://github.com/upenn-embedded/ESE5190-MotionScribe/actions/workflows/host.yml)
+- **On the prototype** · [STM32 build and bring-up](docs/engineering.md#stm32-build-and-verification) · [Pi setup](software/user-interface/README.md#build-and-run) · [中文维护指南](software/motion-control/developer-notes.zh.md)
 
-## Repository structure
+The [v1.0.0 tag](https://github.com/upenn-embedded/ESE5190-MotionScribe/tree/v1.0.0) preserves the course delivery. [AI-assisted post-release work](docs/verification.md#post-release-review) covers Pi validation, test diagnostics, CI, cleanup and the browser viewer. The original STM32 motion code and limits are unchanged.
 
-```text
-software/
-  user-interface/     Pi application and I²C client · Haoyu Shi
-  path-processing/    protocol, sampler, presets and capture project · Ray Lin
-  motion-control/     production firmware and Host/bench tests · Fangdong Yuan
-hardware/             wiring, arm model, BOM and fabrication references
-docs/                 integration guide, protocol contract and GitHub Pages
-coursework/           proposals, reports and original verification evidence
-```
-
-## Where to start
-
-| Problem | First files to check |
-| --- | --- |
-| Touch input, GUI or startup | [Pi application](software/user-interface/motionscribe_auto_points_ui.py) and [launcher](software/user-interface/start_motionscribe.sh) |
-| I²C transport or input limits | [Pi client](software/user-interface/motionscribe_point_transport.py), [wire contract](docs/protocol.md) and [STM32 target](software/motion-control/drivers/i2c_target.c) |
-| Preset lettering or sampling | [Preset points](software/path-processing/Core/Src/preset_data.inc) and [adaptive planner](software/path-processing/Core/Src/path_planner.c) |
-| Orientation, drawing height or B1 | [Cartesian planner](software/motion-control/app/hover_plan.c), [calibration](software/motion-control/app/v4_calibration_config.h) and [replay](software/motion-control/app/replay.c) |
-| Build, flash, fabrication or deeper debugging | [Engineering guide](docs/engineering.md), [hardware index](hardware/README.md) and [中文维护指南](software/motion-control/developer-notes.zh.md) |
-
-## Team and contributions
-
-Haoyu Shi and Ray Lin designed the compliant pen holder. Fangdong Yuan and Ray Lin led system bring-up. All three tested and demonstrated the system. [Individual and shared contributions](CONTRIBUTORS.md) · [Demo firmware tag v1.0.0](https://github.com/upenn-embedded/ESE5190-MotionScribe/tree/v1.0.0)
+[Course archive](coursework/) · [Maintenance and recovery](docs/preservation.md)

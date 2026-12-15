@@ -14,7 +14,6 @@
 
 import argparse
 import csv
-import json
 import math
 import re
 import select
@@ -57,7 +56,7 @@ OPTIONS = OrderedDict([
 ])
 
 
-# Pattern IDs from previous testing. Frames now use a configurable 64-byte protocol.
+# Preset IDs shared with the STM32 preset library.
 # ID 0x06 is intentionally unused. Receiver must implement the same mapping.
 I2C_PATTERN_CODES = {
     ("emoji", "happy"): 0b0001,
@@ -70,42 +69,6 @@ I2C_PATTERN_CODES = {
     ("university", "Yale"): 0b1001,
     ("university", "MIT"): 0b1010,
 }
-
-
-class I2CPatternSender:
-    """STM32 protocol v1.0: send SELECT_FLASH; verify full 64-byte response."""
-
-    def __init__(self, enabled=False, initial_sequence=0, bus_id=1, address=0x42):
-        self.enabled = enabled
-        self.sender = None
-        if enabled:
-            from motionscribe_i2c import I2CFrameSender
-            self.sender = I2CFrameSender(bus_id=bus_id, address=address,
-                                         sequence=initial_sequence)
-            print(f"[I2C] STM32 v1.0 ready: bus={bus_id}, address=0x{address:02X}, "
-                  f"initial_sequence={initial_sequence}", flush=True)
-
-    def send(self, category, value):
-        code = I2C_PATTERN_CODES[(category, value)]
-        if not self.enabled:
-            return False, "I2C disabled; local animation only"
-        try:
-            result = self.sender.send_code(code)
-        except (OSError, ValueError) as exc:
-            # ProtocolError also handled below because it is a separate Exception.
-            print(f"[I2C ERROR] {exc}", flush=True)
-            return False, f"STM32 unconfirmed: {exc}"
-        except Exception as exc:
-            from motionscribe_i2c import ProtocolError
-            if not isinstance(exc, ProtocolError):
-                raise
-            print(f"[I2C ERROR] {exc}", flush=True)
-            return False, f"STM32 rejected/no valid reply: {exc}"
-        return True, (f"STM32 confirmed preset 0x{code:02X} (Status=0); "
-                      "robot drawing not yet confirmed")
-
-    def close(self):
-        pass
 
 
 # ---- Path generation and 1000-point arc-length resampling; no third-party math libs ----
@@ -196,7 +159,7 @@ def resample_strokes(strokes, target=TARGET_POINTS, clamp_size=None):
         raise ValueError("Nothing to save: draw or select a pattern first")
     minimum = [2 if len(p) > 1 else 1 for p, _ in clean]
     if sum(minimum) > target:
-        raise ValueError("Too many strokes for 1000 points; reduce stroke count")
+        raise ValueError("Too many strokes for the point budget")
     dense = [densify(p) for p, _ in clean]
     lengths = [path_length(p) for p in dense]
     remainder = target - sum(minimum)
@@ -545,153 +508,10 @@ def list_devices():
         print("  No touchscreen found")
 
 
-def pick_device(name):
-    from evdev import InputDevice, list_devices as evdev_list, ecodes
-    if name:
-        return InputDevice(name)
-    matches = []
-    for devname in evdev_list():
-        dev = InputDevice(devname)
-        caps = dev.capabilities().get(ecodes.EV_ABS, [])
-        codes = {v if isinstance(v, int) else v[0] for v in caps}
-        if (ecodes.ABS_MT_POSITION_X in codes and ecodes.ABS_MT_POSITION_Y in codes) or (ecodes.ABS_X in codes and ecodes.ABS_Y in codes):
-            matches.append(dev)
-        else:
-            dev.close()
-    if len(matches) != 1:
-        for dev in matches:
-            dev.close()
-        raise SystemExit("Specify --device /dev/input/eventN (use --list-devices)")
-    return matches[0]
-
-
-class SerialLink:
-    """Optional best-effort command link. NOT a verified robot controller.
-
-    Only starts transmitting full drawing paths with --send-path. The proposed
-    newline-delimited JSON protocol MUST be implemented/approved on STM32:
-      {"cmd":"BEGIN_PATH","mode":"preset","strokes":N,"points":1000}
-      {"cmd":"PATH_POINTS","stroke_id":0,"points":[[x,y],...]}
-      ...
-      {"cmd":"END_PATH"}
-      {"cmd":"START_DRAW"}
-    While drawing: {"cmd":"PAUSE"}, {"cmd":"RESUME"}, {"cmd":"CANCEL"}
-    No hardware motion/safety guarantee until STM32 ACK and bench validation.
-    """
-    def __init__(self, port, baud, send_path=False):
-        self.port = port
-        self.baud = baud
-        self.send_path = send_path
-        self.ser = None
-        self.note = "LOCAL PREVIEW; STM32 NOT CONNECTED"
-        self.queue = []
-        self.last_attempt = -5000
-        self.pending_pause = None
-        self.pending_time = 0
-        self.rx = bytearray()
-        self.robot_ack = None
-
-    def connect(self, ticks):
-        if not self.port or self.ser or ticks - self.last_attempt < 3500:
-            return
-        self.last_attempt = ticks
-        try:
-            import serial
-            self.ser = serial.Serial(self.port, self.baud, timeout=0, write_timeout=0.01)
-            self.note = "STM32 SERIAL OPEN (NOT VERIFIED)"
-            print(f"[SERIAL] Connected: {self.port}", flush=True)
-        except Exception as exc:
-            self.note = "STM32 NOT CONNECTED"
-            print(f"[SERIAL] Connect failed: {exc}", flush=True)
-
-    def transmit(self, command, **kwargs):
-        if not self.ser:
-            return False
-        payload = (json.dumps({"cmd": command, **kwargs}, separators=(",", ":")) + "\n").encode("utf-8")
-        try:
-            n = self.ser.write(payload)
-            if n != len(payload):
-                self.note = "SERIAL SEND INCOMPLETE"
-                return False
-            print("[TX]", payload.decode().strip(), flush=True)
-            if command in ("PAUSE", "RESUME"):
-                self.pending_pause = command
-            return True
-        except Exception as exc:
-            print(f"[SERIAL] Write error: {exc}", flush=True)
-            self.disconnect()
-            return False
-
-    def enqueue_path(self, mode, trajectory):
-        if not self.send_path or not self.ser:
-            return False
-        messages = [("BEGIN_PATH", {"mode": mode, "strokes": len(trajectory),
-                                    "points": sum(len(p) for p, _ in trajectory)})]
-        for sid, (points, _) in enumerate(trajectory):
-            for i in range(0, len(points), 10):
-                pack = [[round(x, 2), round(y, 2)] for x, y in points[i:i+10]]
-                messages.append(("PATH_POINTS", {"stroke_id": sid, "points": pack}))
-        messages += [("END_PATH", {}), ("START_DRAW", {})]
-        self.queue = messages
-        print(f"[SERIAL] Queued {len(messages)} JSON packets (STM32 protocol required)", flush=True)
-        return True
-
-    def service(self, ticks, paused=False):
-        self.connect(ticks)
-        if not self.ser:
-            return
-        try:
-            available = self.ser.in_waiting
-            if available:
-                self.rx.extend(self.ser.read(min(available, 2048)))
-            if len(self.rx) > 8192:
-                self.rx.clear()
-            while b"\n" in self.rx:
-                raw, _, rest = self.rx.partition(b"\n")
-                self.rx = bytearray(rest)
-                msg = raw.decode("utf-8", "replace")
-                print("[RX]", msg, flush=True)
-                try:
-                    parsed = json.loads(msg)
-                except json.JSONDecodeError:
-                    continue
-                if not isinstance(parsed, dict):
-                    continue
-                ack = str(parsed.get("ack", "")).upper()
-                state = str(parsed.get("status", "")).upper()
-                if (ack == "PAUSE" or state == "PAUSED"):
-                    self.robot_ack = "PAUSED"
-                    self.note = "STM32 PAUSE ACK RECEIVED"
-                elif (ack == "RESUME" or state == "RUNNING"):
-                    self.robot_ack = "RUNNING"
-                    self.note = "STM32 RESUME ACK RECEIVED"
-        except Exception as exc:
-            print(f"[SERIAL] Read error: {exc}", flush=True)
-            self.disconnect()
-            return
-        if self.queue and not paused:
-            cmd, extra = self.queue.pop(0)
-            if not self.transmit(cmd, **extra):
-                self.queue.clear()
-
-    def disconnect(self):
-        self.queue.clear()
-        self.ser_obj = self.ser
-        self.ser = None
-        if self.ser_obj:
-            try:
-                self.ser_obj.close()
-            except Exception:
-                pass
-        self.robot_ack = None
-        self.note = "STM32 NOT CONNECTED"
-
-
 # ---- UI ----
 
 class App:
-    def __init__(self, device, port, baud, send_path, i2c_enabled=False,
-                 i2c_sequence=0, i2c_bus=1, i2c_address=0x42):
+    def __init__(self, device, *, i2c_enabled=False, i2c_bus=1, i2c_address=0x42):
         import pygame
         self.pg = pygame
         pygame.init()
@@ -705,10 +525,6 @@ class App:
         self.hitboxes = []
         self.device = device
         self.reader = TouchReader(device)
-        # Disable both legacy SELECT_FLASH and the experimental serial/JSON path.
-        # Only the dedicated point transport can contact STM32 in this version.
-        self.link = SerialLink(None, baud, False)
-        self.i2c = I2CPatternSender(enabled=False)
         self.points_i2c_enabled = bool(i2c_enabled)
         self.points_i2c_bus = i2c_bus
         self.points_i2c_address = i2c_address
@@ -818,10 +634,7 @@ class App:
     def footer(self):
         if self.page == "home":
             return
-        footer_status = self.status
-        if self.link.port:
-            footer_status += " | " + self.link.note
-        self.text(footer_status, 33, 578, 13, MUTED, maxw=925)
+        self.text(self.status, 33, 578, 13, MUTED, maxw=925)
 
     def home(self):
         self.text("What should we create today?", 36, 129, 38, INK, True)
@@ -952,13 +765,13 @@ class App:
             self.status = "I2C disabled; preview/capture remains local."
             return False
         try:
-            from motionscribe_point_transport import MAX_POINTS, point_bytes, transfer_points
+            from motionscribe_point_transport import MAX_POINTS, MAX_STROKES, point_bytes, transfer_points
             clean = [(list(points), color) for points, color in strokes if points]
             if not clean:
                 self.status = "No drawing points to send."
                 return False
-            if len(clean) > 255:
-                raise ValueError("Too many strokes for uint8 stroke_id")
+            if len(clean) > MAX_STROKES:
+                raise ValueError(f"STM32 accepts up to {MAX_STROKES} strokes.")
             raw_count = sum(len(path) for path, _ in clean)
             if raw_count <= MAX_POINTS:
                 paths = clean  # Preserve real evdev samples when they fit STM32 memory.
@@ -996,11 +809,14 @@ class App:
                 self.point_busy = False
                 if success:
                     if result.get('preset_id') is not None:
-                        self.status = f"Preset 0x{result['preset_id']:02X}: {result['status']}"
+                        message = result["status"]
+                        if message == "PASS":
+                            message = "Plan accepted. Replay may still be active."
+                        self.status = f"Preset 0x{result['preset_id']:02X}: {message}"
                         print('[PRESET RESULT]', result, flush=True)
                         continue
-                    self.status = (f"STM32 completed {result['points']} point records; "
-                                   f"ACK -> IDLE; log saved.")
+                    self.status = (f"Plan accepted ({result['points']} points). "
+                                   "Replay may still be active.")
                     print('[POINT COMPLETE]', result, flush=True)
                 else:
                     self.status = f"STM32 POINT TRANSFER FAILED: {result}"
@@ -1039,12 +855,8 @@ class App:
         self.paused = not self.paused
         self.prev_contact = None
         self.last_hand_pt = None
-        command = "PAUSE" if self.paused else "RESUME"
-        sent = self.link.transmit(command)
-        self.status = ("Local PAUSED" if self.paused else "Local RESUMED") + (
-            "; STM32 movement PAUSE is NOT implemented" if self.points_i2c_enabled else
-            ("; serial ACK not confirmed" if sent else "; no robot pause connection"))
-        print(f"[UI] {command}; STM32 sent={sent}", flush=True)
+        action = "paused" if self.paused else "resumed"
+        self.status = f"Preview {action}. This control does not pause the arm."
 
     def save(self):
         try:
@@ -1062,29 +874,15 @@ class App:
             self.status = f"SAVE FAILED: {exc}"
             print("[SAVE ERROR]", exc, flush=True)
 
-    def cancel_robot_path(self):
-        """Cancel any queued path packets when leaving/resetting a pattern."""
-        queued = bool(self.link.queue)
-        self.link.queue.clear()
-        if self.link.ser and self.link.send_path:
-            self.link.transmit("CANCEL")
-        elif queued:
-            print("[SERIAL] Discarded pending unsent path packets", flush=True)
-
     def action(self, action):
         if action == "exit":
-            self.cancel_robot_path()
-            if self.link.ser:
-                self.link.transmit("PAUSE")
             self.running = False
         elif action == "home":
-            self.cancel_robot_path()
             self.playing = False
             self.prev_contact = None
             self.page = "home"
             self.status = "Ready. Choose a mode."
         elif action == "back":
-            self.cancel_robot_path()
             self.playing = False
             self.prev_contact = None
             if self.page == "patterns":
@@ -1100,7 +898,6 @@ class App:
             self.paused = False
             self.status = "Choose Emoji, Courses, or University."
         elif action.startswith("category:"):
-            self.cancel_robot_path()
             self.category = action.split(":", 1)[1]
             self.page = "patterns"
             self.selected = None
@@ -1109,7 +906,6 @@ class App:
             self.playing = False
             self.status = "Choose one item to draw."
         elif action.startswith("choose:"):
-            self.cancel_robot_path()
             self.choose(int(action.split(":", 1)[1]))
         elif action == "start":
             self.start()
@@ -1167,7 +963,6 @@ class App:
         try:
             while self.running:
                 dt = min(.1, self.clock.tick(60) / 1000.0)
-                self.link.service(self.pg.time.get_ticks(), self.paused)
                 for event in self.pg.event.get():
                     if event.type == self.pg.QUIT or (event.type == self.pg.KEYDOWN and event.key == self.pg.K_ESCAPE):
                         self.running = False
@@ -1191,8 +986,6 @@ class App:
                 self.animate(dt)
                 self.render()
         finally:
-            self.link.disconnect()
-            self.i2c.close()
             self.reader.device.close()
             self.pg.quit()
 
@@ -1231,16 +1024,9 @@ def main():
     parser.add_argument("--device", default="/dev/input/event4",
                         help="Touchscreen raw evdev device (previously /dev/input/event4)")
     parser.add_argument("--list-devices", action="store_true")
-    parser.add_argument("--port", help="Optional STM32 serial device (do not use if not connected)")
-    parser.add_argument("--baud", type=int, default=115200)
     parser.add_argument("--i2c", action="store_true", help="Send preset IDs or handwriting points via I2C")
-    parser.add_argument("--handwriting-idle", type=float, default=3.0, help=argparse.SUPPRESS)
-    parser.add_argument("--initial-sequence", type=int, default=0,
-                        help="Legacy unused option; new point transport syncs with PING")
     parser.add_argument("--i2c-bus", type=int, default=1)
     parser.add_argument("--i2c-address", type=lambda s: int(s, 0), default=0x42)
-    parser.add_argument("--send-path", action="store_true",
-                        help="EXPERIMENTAL: send proposed JSON path packets to STM32; needs matching firmware")
     parser.add_argument("--self-test", action="store_true",
                         help="Test exporters without a touchscreen or Pygame")
     args = parser.parse_args()
@@ -1250,17 +1036,13 @@ def main():
     if args.list_devices:
         list_devices()
         return
-    if args.send_path or args.port:
-        parser.error("Serial/JSON transfers are disabled: this UI uses I2C")
-    if not 0 <= args.initial_sequence <= 65535:
-        parser.error("--initial-sequence must be between 0 and 65535")
     try:
         from evdev import InputDevice
         import pygame  # noqa: F401
     except ImportError as exc:
         raise SystemExit("Requires pygame and python3-evdev: sudo apt install python3-pygame python3-evdev") from exc
-    app = App(InputDevice(args.device), args.port, args.baud, args.send_path, args.i2c,
-              args.initial_sequence, args.i2c_bus, args.i2c_address)
+    app = App(InputDevice(args.device), i2c_enabled=args.i2c,
+              i2c_bus=args.i2c_bus, i2c_address=args.i2c_address)
     app.render()  # Register initial button hit boxes before handling input.
     app.run()
 

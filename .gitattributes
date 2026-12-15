@@ -1,1 +1,2 @@
 software/user-interface/*.sh text eol=lf
+docs/assets/mit-v1.csv text eol=lf linguist-generated=true

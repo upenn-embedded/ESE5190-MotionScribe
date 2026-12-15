@@ -44,6 +44,8 @@ if (typeof lightbox.showModal === "function") {
     link.addEventListener("click", (event) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
+      enlarged.classList.toggle("elevation", Boolean(link.closest(".prototype")));
+      lightbox.querySelector(".concept-caption").hidden = !link.closest(".art-image");
       enlarged.src = link.href;
       enlarged.alt = link.querySelector("img")?.alt ?? link.dataset.alt ?? "";
       lightbox.showModal();
@@ -86,7 +88,7 @@ if (finalVideoSource) {
   try {
     url = new URL(finalVideoSource, document.baseURI);
   } catch {
-    // An invalid source leaves the coming-soon state visible.
+    // Leave the direct video link available if the embed URL is invalid.
   }
 
   const isWeb = url && (url.protocol === "https:" || (url.protocol === "http:" && location.protocol === "http:"));
@@ -101,16 +103,7 @@ if (finalVideoSource) {
   if (isDirect || isEmbed) {
     const cover = finalVideo.querySelector(".video-cover");
     const loadVideo = finalVideo.querySelector("[data-load-video]");
-    const poster = finalVideo.dataset.videoPoster?.trim();
-    const posterImage = finalVideo.querySelector(".video-poster");
     finalVideo.querySelector("h3").hidden = true;
-    if (poster) {
-      posterImage.addEventListener("load", () => {
-        finalVideo.classList.add("has-video-poster");
-      }, { once: true });
-      posterImage.hidden = false;
-      posterImage.src = poster;
-    }
     loadVideo.hidden = false;
     loadVideo.addEventListener("click", () => {
       const player = document.createElement(isDirect ? "video" : "iframe");
@@ -120,7 +113,6 @@ if (finalVideoSource) {
         player.playsInline = true;
         player.preload = "metadata";
         player.setAttribute("aria-label", "Final MotionScribe demonstration");
-        if (poster) player.poster = poster;
       } else {
         player.src = url.origin + url.pathname;
         player.title = "Final MotionScribe demonstration";

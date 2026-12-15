@@ -24,7 +24,7 @@ Fangdong Yuan · Haoyu Shi · Ray Lin · October 25, 2026
 
 > The proposal sections describe planned features and acceptance targets; sprint sections report progress and measured test results. Physical robot performance and untested requirements remain subject to verification.
 
-**Quick navigation:** [Project Proposal](#final-project-proposal) · [Sprint Review #1](#sprint-review-1) · [Sprint Review #2](#sprint-review-2) · [MVP Demo](#mvp-demo) · [Final Report](#final-report) · [References](#references)
+**Quick navigation:** [Project Proposal](#final-project-proposal) · [Sprint Review #1](#sprint-review-1) · [Sprint Review #2](#sprint-review-2) · [Later reports](README.md)
 
 ## Final Project Proposal
 
@@ -262,6 +262,8 @@ We divided development into three parallel modules:
 | Basic preset drawing and initial acceptance tests | **All**            | 3–5 h, hardware-dependent | A simple pattern is drawn and documented, or the hardware blocker is recorded.         |
 
 **Support requested:** Backup arm or servo options if delivery is delayed further.
+
+<a id="sprint-review-2"></a>
 
 ## Weekly Sprint #2 — November 13–20, 2026
 
