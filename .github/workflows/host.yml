@@ -1,0 +1,45 @@
+name: Host verification
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build with production motion limits
+        run: |
+          cc --version
+          cmake --version
+          python3 --version
+          cmake -S software/motion-control/tests/host -B build/host -DCMAKE_BUILD_TYPE=Release -DMOTIONSCRIBE_PHASE2_MODE=3 -DMOTIONSCRIBE_TEST_PRODUCTION_LIMITS=ON
+          cmake --build build/host --parallel 2
+      - name: Check motion, protocol and replay
+        run: |
+          ctest --test-dir build/host --no-tests=error --output-on-failure
+          grep 'abort-return starting frames' build/host/Testing/Temporary/LastTest.log
+          build/host/trajectory_test --production-audit
+      - name: Check offline Pi clients
+        working-directory: software/user-interface
+        run: |
+          python3 motionscribe_auto_points_ui.py --self-test
+          python3 motionscribe_point_transport.py --self-test
+      - name: Export nominal commands
+        run: |
+          build/host/trajectory_test --transition-trace > build/host/trace.csv
+          sha256sum build/host/trace.csv
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: host-evidence
+          path: |
+            build/host/trace.csv
+            build/host/Testing/Temporary/LastTest.log
+          retention-days: 14
+          if-no-files-found: error
