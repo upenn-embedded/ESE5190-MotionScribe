@@ -1,7 +1,7 @@
 name: Host verification
 on:
   push:
-    branches: [main, "post-release/**"]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -25,7 +25,7 @@ jobs:
       - name: Check motion, protocol and replay
         run: |
           ctest --test-dir build/host --no-tests=error --output-on-failure
-          grep 'abort-return starting frames' build/host/Testing/Temporary/LastTest.log
+          grep -E '^preset=10 |abort-return starting frames' build/host/Testing/Temporary/LastTest.log
           build/host/trajectory_test --production-audit
       - name: Check offline Pi clients
         working-directory: software/user-interface

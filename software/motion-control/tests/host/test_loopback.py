@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "user-interface"))
 import motionscribe_point_transport as pi
+from motionscribe_auto_points_ui import App, I2C_PATTERN_CODES
 
 
 class Port:
@@ -91,6 +92,25 @@ class Integration(unittest.TestCase):
                                    port_factory=factory)
         factory.assert_not_called()
         self.assertEqual(len(pi.point_bytes([(1, 2, i) for i in range(64)])), 320)
+
+    def test_ui_stroke_budget(self):
+        app = Mock(point_busy=False, points_i2c_enabled=True)
+        strokes = [([(i, 10)], None) for i in range(65)]
+        self.assertFalse(App._queue_point_transfer(app, "too many", strokes, (780, 375)))
+        app._start_transfer.assert_not_called()
+        self.assertTrue(App._queue_point_transfer(app, "at limit", strokes[:64], (780, 375)))
+        self.assertEqual(app._start_transfer.call_args.args[1][-1], (63, 10, 63))
+
+    def test_all_ui_presets_after_planner_error(self):
+        with self.assertRaisesRegex(pi.TransferError, "planner error"):
+            pi.transfer_points([(32767, 40, 0)], **self.options)
+        self.assertEqual(self.port.drain(), 0)
+        self.assertEqual(sorted(I2C_PATTERN_CODES.values()), [1, 2, 3, 4, 5, 7, 8, 9, 10])
+        for (_, name), preset_id in I2C_PATTERN_CODES.items():
+            with self.subTest(name=name):
+                job = pi.transfer_preset(preset_id, name, **self.options)
+                self.assertGreater(job["frames"], 1)
+                self.assertEqual(self.port.drain(), job["frames"] - 1)
 
     def test_ambiguous_read_stops_after_commit(self):
         read = self.port.read

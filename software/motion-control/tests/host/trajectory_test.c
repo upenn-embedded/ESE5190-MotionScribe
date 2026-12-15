@@ -152,9 +152,21 @@ static void track_bounds(PathStats *stats, const V4PathModel *model,
 {
     for (unsigned i = 0U; i < count; ++i) {
 #if MOTIONSCRIBE_PHASE2_MODE >= 2
-        stats->rigid_gap_mm = fminf(stats->rigid_gap_mm, v4_path_rigid_clearance(model, frames[i]));
-        stats->spring_mm = fmaxf(stats->spring_mm, v4_path_spring_compression(model, frames[i]));
-        assert(stats->rigid_gap_mm > 0.0f && isfinite(stats->spring_mm));
+        /* fminf/fmaxf ignore a single NaN. Check each sample before reduction. */
+        const float gap = v4_path_rigid_clearance(model, frames[i]);
+        const float spring = v4_path_spring_compression(model, frames[i]);
+        assert(isfinite(spring));
+        stats->spring_mm = fmaxf(stats->spring_mm, spring);
+        if (isnan(gap)) {
+            /* Only the explicitly unmeasured nominal envelope may omit this check. */
+            assert(!V4_MECHANICAL_PWM_CONFIRMED && isnan(V4_UPPER_RADIUS_MM) &&
+                   isnan(V4_FOREARM_RADIUS_MM) && isnan(V4_HOLDER_RADIUS_MM) &&
+                   isnan(V4_RIGID_EXTENSION_MM) && !isfinite(stats->rigid_gap_mm));
+            stats->rigid_gap_mm = NAN;
+        } else {
+            assert(isfinite(gap) && gap > 0.0f && !isnan(stats->rigid_gap_mm));
+            stats->rigid_gap_mm = fminf(stats->rigid_gap_mm, gap);
+        }
 #else
         (void)model;
 #endif
@@ -289,12 +301,17 @@ static void print_stats(unsigned id, unsigned count, const V4PathModel *model,
 {
     printf("preset=%u frames=%u time=%.2fs draw_step=%.3f tcp_error=%.3f "
            "joint_speed=%.2f joint_accel=%.1f tilt=%.2f lower_tilt=%.2f "
-           "roll_y=%.2f spring=%.3f/%.3f gap=%.3f/%.3f\n",
+           "roll_y=%.2f spring=%.3f/%.3f ",
            id, count, (count - 1U) * (float)SERVO_PERIOD_US * 1.0e-6f,
            normal->draw_tcp_step_mm, normal->draw_tcp_error_mm,
            normal->draw_joint_speed_deg_s, normal->draw_joint_accel_deg_s2,
            normal->tilt_deg, normal->lower_tilt_deg, normal->roll_side_mm,
-           normal->spring_mm, returns->spring_mm, normal->rigid_gap_mm, returns->rigid_gap_mm);
+           normal->spring_mm, returns->spring_mm);
+    if (isfinite(normal->rigid_gap_mm) && isfinite(returns->rigid_gap_mm)) {
+        printf("gap=%.3f/%.3f\n", normal->rigid_gap_mm, returns->rigid_gap_mm);
+    } else {
+        puts("gap=unavailable (no complete rigid clearance check)");
+    }
     printf("  S1 adjacent 1-2 us returns=%u\n", normal->yaw_small_returns);
     printf("  peak quantized TCP speed=%.2f mm/s acceleration=%.1f mm/s^2 (all phases)\n",
            normal->tcp_speed_mm_s, normal->tcp_accel_mm_s2);
